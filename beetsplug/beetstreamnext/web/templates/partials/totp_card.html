@@ -1,0 +1,8 @@
+<div id="totpSlot"></div>
+<div class="card">
+    <div class="table-header"><h2><span aria-hidden="true" class="material-symbols-outlined">lock</span>Two-factor authentication<span id="totpBadge"></span></h2></div>
+    <div id="totpPanel"
+         hx-get="{{ url_for(bp_name ~ '.route_totp_panel') }}"
+         hx-trigger="load"
+         hx-swap="innerHTML"></div>
+</div>

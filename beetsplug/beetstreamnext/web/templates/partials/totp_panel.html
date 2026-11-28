@@ -1,0 +1,80 @@
+<span id="totpBadge" hx-swap-oob="innerHTML">{% if enabled %}<span class="badge badge-green">On</span>{% endif %}</span>
+{% include 'partials/action_result.html' %}
+
+{% if enabled %}
+    <p class="card-hint">
+        {{ remaining_codes }} recovery code{{ 's' if remaining_codes != 1 }} left.
+    </p>
+    {% if confirm %}
+        <form class="card-body-form"
+              hx-post="{{ url_for(bp_name ~ ('.route_regenerate_totp_codes' if confirm == 'codes' else '.route_disable_totp')) }}"
+              hx-disable="find button[type='submit']"
+              hx-target="#totpPanel"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="totpCurrentPassword">Current password</label>
+                {{ password_form.current_password(id="totpCurrentPassword", autocomplete="current-password", autofocus=True) }}
+            </div>
+            <div class="totp-actions">
+                {% if confirm == 'codes' %}
+                    <button type="submit" class="btn btn-primary">Replace recovery codes</button>
+                {% else %}
+                    <button type="submit" class="btn btn-warning">Disable</button>
+                {% endif %}
+                <button type="button" class="btn btn-outline"
+                        hx-get="{{ url_for(bp_name ~ '.route_totp_panel') }}"
+                        hx-target="#totpPanel"
+                        hx-swap="innerHTML">Cancel</button>
+            </div>
+        </form>
+    {% else %}
+        <div class="card-body-form totp-actions">
+            <button type="button" class="btn btn-outline"
+                    hx-get="{{ url_for(bp_name ~ '.route_totp_panel', confirm='codes') }}"
+                    hx-target="#totpPanel"
+                    hx-swap="innerHTML">New recovery codes</button>
+            <button type="button" class="btn btn-warning"
+                    hx-get="{{ url_for(bp_name ~ '.route_totp_panel', confirm='disable') }}"
+                    hx-target="#totpPanel"
+                    hx-swap="innerHTML">Disable</button>
+        </div>
+    {% endif %}
+
+{% elif secret %}
+    <p class="card-hint">Scan with your authenticator app, then enter the code it shows.</p>
+    <div class="totp-qr">{{ qr }}</div>
+    <div class="app-password-box">
+        <code id="totpSecretValue">{{ secret }}</code>
+        <button type="button" class="btn btn-outline btn-copy" data-action="copy-secret"
+                data-target="totpSecretValue">Copy
+        </button>
+    </div>
+    <form class="card-body-form"
+          hx-post="{{ url_for(bp_name ~ '.route_confirm_totp') }}"
+          hx-disable="find button[type='submit']"
+          hx-target="#totpPanel"
+          hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="totpConfirmCode">Code</label>
+            {{ code_form.code(id="totpConfirmCode", inputmode="numeric", autocomplete="one-time-code", spellcheck="false", autofocus=True) }}
+        </div>
+        <div class="totp-actions">
+            <button type="submit" class="btn btn-primary">Enable</button>
+            <button type="button" class="btn btn-outline"
+                    hx-get="{{ url_for(bp_name ~ '.route_totp_panel') }}"
+                    hx-target="#totpPanel"
+                    hx-swap="innerHTML">Cancel</button>
+        </div>
+    </form>
+
+{% else %}
+    <p class="card-hint">Ask for a code from an authenticator app when signing in to this web UI.</p>
+    <form class="card-body-form" hx-post="{{ url_for(bp_name ~ '.route_begin_totp') }}"
+          hx-target="#totpPanel"
+          hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary">Set up</button>
+    </form>
+{% endif %}

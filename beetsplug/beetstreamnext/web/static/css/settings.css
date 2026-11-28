@@ -558,6 +558,32 @@ td > .roles-cell {
     flex-shrink: 0;
 }
 
+/* 2FA */
+.totp-qr {
+    margin: 0 1.5rem 1rem;
+}
+
+.totp-qr svg {
+    display: block;
+    border-radius: 8px;
+}
+
+.totp-qr + .app-password-box {
+    margin: 0 1.5rem 1rem;
+}
+
+.app-password-box code.totp-codes {
+    white-space: pre;
+    columns: 2;
+    line-height: 1.7;
+}
+
+.totp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
 /* Modals */
 .modal-overlay {
     position: fixed;
@@ -1011,7 +1037,8 @@ input:focus, select:focus {
 }
 
 .tab-content .card + .card,
-.tab-content .card + #appPasswordSlot + .card {
+.tab-content .card + #appPasswordSlot + .card,
+.tab-content .card + #totpSlot + .card {
     margin-top: 1.5rem;
 }
 

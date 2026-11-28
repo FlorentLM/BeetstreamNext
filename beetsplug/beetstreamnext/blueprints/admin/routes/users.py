@@ -10,6 +10,7 @@ from beetsplug.beetstreamnext.utils.general import filter_dict
 from beetsplug.beetstreamnext.core.accounts.users_crud import create_user, delete_user, update_user, get_userdata, list_users, set_user_avatar, session_stamp
 from beetsplug.beetstreamnext.core.accounts.sessions import current_session_id, revoke_user_sessions
 from beetsplug.beetstreamnext.core.accounts.app_passwords import list_app_passwords, revoke_app_password
+from beetsplug.beetstreamnext.core.accounts.totp import disable_totp, totp_enabled
 from beetsplug.beetstreamnext.core.media.images import read_uploaded_image
 from beetsplug.beetstreamnext.core.media.avatars import avatar_response
 from beetsplug.beetstreamnext.blueprints.forms import UserForm, EditUserForm, collect_form_data, form_error_messages
@@ -76,6 +77,7 @@ def route_edit_user(username) -> str:
         edit_form=EditUserForm(formdata=None, data=user),
         current_username=flask.session.get('username'),
         app_passwords_html=_user_app_passwords(username) if username != flask.session.get('username') else '',
+        totp_on=totp_enabled(username),
     )
 
 
@@ -178,6 +180,21 @@ def route_revoke_user_sessions(username: str) -> str:
     keep = current_session_id() if username == flask.session.get('username') else None
     count = revoke_user_sessions(username, keep=keep)
     return _users_partial(f"Signed '{username}' out of {count} web session{'s' if count != 1 else ''}.")
+
+
+@admin_bp.route('/users/<username>/2fa/reset', methods=['POST'])
+@admin_required
+def route_reset_user_totp(username: str) -> str:
+    """Turn off 2FA for a locked-out user."""
+
+    if username == flask.session.get('username'):
+        flask.abort(403)
+
+    if not disable_totp(username):
+        return _users_partial(f"'{username}' has no two-factor authentication.", ok=False)
+
+    bsn_logger.info(f"Admin '{flask.session.get('username')}' reset two-factor authentication of '{username}'.")
+    return _users_partial(f"Two-factor authentication of '{username}' reset.")
 
 
 @admin_bp.route('/users/<username>/avatar', methods=['GET'])

@@ -216,6 +216,9 @@
         {# Security tab #}
         <section class="tab-content" id="tab-security" aria-labelledby="tab-btn-security" :class="{ active: active === 'security' }" role="tabpanel">
             {{ settings_card('security', 'Security Settings') }}
+
+            {% with bp_name = 'admin' %}{% include 'partials/totp_card.html' %}{% endwith %}
+
             {% for list_type, key in (('whitelist', 'ip_whitelist'), ('blacklist', 'ip_blacklist')) %}
                 {% set ip_list = IP_LIST_META[list_type] %}
                 {% set ips = settings_by_category.security[key].value %}

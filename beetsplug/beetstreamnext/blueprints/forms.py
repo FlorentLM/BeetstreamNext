@@ -46,6 +46,13 @@ class SecondFactorForm(FlaskForm):
     code = StringField('Code', validators=[DataRequired(), Length(max=32)])
 
 
+class TwoFactorPasswordForm(FlaskForm):
+    """
+    Disabling 2FA or regenerating recovery codes: requires the current password.
+    """
+    current_password = PasswordField('Current password', validators=[DataRequired()])
+
+
 class OnboardingForm(PasswordConfirmMixin, FlaskForm):
     """
     Create the first admin account.

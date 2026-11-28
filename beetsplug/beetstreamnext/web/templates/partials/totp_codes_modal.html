@@ -1,0 +1,21 @@
+<div class="modal-overlay" id="totpCodesModal" x-data="modalPanel('totpCodesModal')"
+     :class="{ active: isOpen }" x-init="open()">
+    <div class="modal-content">
+        <button class="close-modal" @click="close()" aria-label="Close">&times;</button>
+        <h2>Recovery codes</h2>
+        <p class="app-password-hint">
+            Each code can be used to sign in <strong>once</strong> if you lose your authenticator.
+            <br>
+            <br>
+            Save them now, they will <strong>not</strong> be shown again.
+        </p>
+        <div class="app-password-box">
+            <code id="totpCodesValue" class="totp-codes">{% for c in codes %}{{ c }}
+{% endfor %}</code>
+            <button type="button" class="btn btn-outline btn-copy" data-action="copy-secret"
+                    data-target="totpCodesValue">Copy
+            </button>
+        </div>
+        <button type="button" class="btn btn-primary btn-full" @click="close()">I've saved them</button>
+    </div>
+</div>

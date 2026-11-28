@@ -57,8 +57,8 @@
 
     // One-time API key copy
 
-    function copyAppPassword(button) {
-        const el = document.getElementById(button.dataset.target || 'apiKeyValue');
+    function copySecret(button) {
+        const el = document.getElementById(button.dataset.target);
         if (!el) return;
 
         copyText(el.textContent.trim(), () => {
@@ -646,8 +646,8 @@
                 document.getElementById('appPasswordForm')?.reset();
                 document.getElementById('appPasswordSlot')?.replaceChildren();
                 break;
-            case 'copy-app-password':
-                copyAppPassword(target);
+            case 'copy-secret':
+                copySecret(target);
                 break;
             case 'pick-file': {
                 const fileInput = document.getElementById(target.dataset.target);

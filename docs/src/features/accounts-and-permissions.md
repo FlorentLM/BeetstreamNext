@@ -11,6 +11,13 @@ Both authentication schemes from the Subsonic/OpenSubsonic spec are supported:
 > [!IMPORTANT]
 > Subsonic clients need an [app password](./app-passwords.md): the account password is only for the Web UI.
 
+### Two-factor authentication
+
+Web UI sign-ins can also ask for a code from an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password, etc).
+
+> [!NOTE]
+> 2FA only covers the Web UI. Subsonic clients must use [app passwords](./app-passwords.md).
+
 ## Multi-user system
 
 Every user account has their own bookmarks, ratings, favorites, play statistics, play queues, and internet radio stations, all synced across whatever devices/clients they use.

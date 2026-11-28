@@ -60,8 +60,7 @@ def totp_enabled(username: str) -> bool:
     with database() as db:
         row = db.execute(
             """
-            SELECT 1
-            FROM user_totp
+            SELECT 1 FROM user_totp
             WHERE username = ? AND enabled = 1
             """, (username,)
         ).fetchone()
@@ -124,24 +123,58 @@ def confirm_enrolment(username: str, code: str) -> list[str] | None:
             WHERE username = ?
             """, (step, username)
         )
+        return _replace_recovery_codes(db, username)
+
+
+def _replace_recovery_codes(db, username: str) -> list[str]:
+    """Replace the user's recovery codes with new ones (stored hashed), returned in clear."""
+
+    db.execute(
+        """
+        DELETE FROM totp_recovery_codes
+        WHERE username = ?
+        """, (username,)
+    )
+
+    codes = []
+    for _ in range(TOTP_RECOVERY_CODES):
+        raw = ''.join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(10))
+        codes.append(f'{raw[:5]}-{raw[5:]}')
         db.execute(
             """
-            DELETE FROM totp_recovery_codes 
-            WHERE username = ?
-            """, (username,)
+            INSERT INTO totp_recovery_codes (username, code_hash) VALUES (?, ?)
+            """, (username, sha256_hex(raw))
         )
 
-        codes = []
-        for _ in range(TOTP_RECOVERY_CODES):
-            raw = ''.join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(10))
-            codes.append(f'{raw[:5]}-{raw[5:]}')
-            db.execute(
-                """
-                INSERT INTO totp_recovery_codes (username, code_hash) VALUES (?, ?)
-                """, (username, sha256_hex(raw))
-            )
-
     return codes
+
+
+def regenerate_recovery_codes(username: str) -> list[str] | None:
+    """New set of recovery codes."""
+
+    with database(immediate=True) as db:
+        if not db.execute(
+                """
+                SELECT 1 FROM user_totp
+                WHERE username = ? AND enabled = 1
+                """, (username,)
+        ).fetchone():
+            return None
+
+        return _replace_recovery_codes(db, username)
+
+
+def remaining_recovery_codes(username: str) -> int:
+    with database() as db:
+        row = db.execute(
+            """
+            SELECT COUNT(*)
+            FROM totp_recovery_codes
+            WHERE username = ?
+            """, (username,)
+        ).fetchone()
+
+    return row[0]
 
 
 def verify_second_factor(username: str, code: str) -> bool:

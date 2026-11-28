@@ -39,6 +39,13 @@ class LoginForm(FlaskForm):
     password = PasswordField('Password', validators=[DataRequired()])
 
 
+class SecondFactorForm(FlaskForm):
+    """
+    Second login step: authenticator or recovery code.
+    """
+    code = StringField('Code', validators=[DataRequired(), Length(max=32)])
+
+
 class OnboardingForm(PasswordConfirmMixin, FlaskForm):
     """
     Create the first admin account.

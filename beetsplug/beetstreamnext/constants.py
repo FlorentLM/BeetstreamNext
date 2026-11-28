@@ -189,6 +189,12 @@ RATE_LIMIT_BLOCK_WINDOW: int = 300
 RATE_LIMIT_IP_MAX_FAILURES: int = 20
 RATE_LIMIT_IP_BLOCK_WINDOW: int = 3600
 
+TOTP_DIGITS: int = 6
+TOTP_PERIOD: int = 30           # Seconds per time step (RFC 6238)
+TOTP_DRIFT_STEPS: int = 1       # Accept codes even this many periods outside of current
+TOTP_RECOVERY_CODES: int = 10
+TOTP_LOGIN_TIMEOUT: int = 300   # seconds between password step and code step
+
 MAX_APP_PASSWORDS = 20    # per user
 MAX_UNLOCKED_SHARES = 10  # password-protected shares remembered per visitor session (keeps cookie small)
 

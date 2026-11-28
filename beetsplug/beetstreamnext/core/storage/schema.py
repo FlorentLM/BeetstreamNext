@@ -16,6 +16,7 @@ ENCRYPTED_COLUMNS = (
     ('notifications', 'urls', 'encrypted'),
     ('app_passwords', 'secret_encrypted', None),    # every non-NULL value is encrypted
     ('user_connections', 'credentials_encrypted', None),
+    ('user_totp', 'secret_encrypted', None),
 )
 
 
@@ -117,6 +118,33 @@ def initialise_db() -> None:
         """
     )
     cur.execute("""CREATE INDEX IF NOT EXISTS idx_web_sessions_username ON web_sessions (username)""")
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_totp
+        (
+            username         TEXT PRIMARY KEY,
+            secret_encrypted BLOB NOT NULL,              -- Fernet encrypted base32 secret
+            enabled          INTEGER NOT NULL DEFAULT 0, -- 0 = enrolment started but not yet confirmed 
+            last_step        INTEGER,                    -- last accepted time step (replay protection)
+            created          REAL NOT NULL DEFAULT (unixepoch()),
+            FOREIGN KEY (username) REFERENCES users (username) ON DELETE CASCADE
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS totp_recovery_codes
+        (
+            id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            username  TEXT NOT NULL,
+            code_hash TEXT NOT NULL,   -- sha256 of code (deleted when used)
+            FOREIGN KEY (username) REFERENCES user_totp (username) ON DELETE CASCADE
+        )
+        """
+    )
+    cur.execute("""CREATE INDEX IF NOT EXISTS idx_totp_recovery_username ON totp_recovery_codes (username)""")
 
     cur.execute(
         """

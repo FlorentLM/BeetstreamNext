@@ -290,6 +290,16 @@ def apply_db_migrations(cursor: sqlite3.Cursor) -> None:
 
         curr_version = MIGRATION_15_VER
 
+    ## _________ Migration 16: Version 15 -> 16 (beets album in the import history), 29/11/2026
+    MIGRATION_16_VER = 16
+
+    if curr_version < MIGRATION_16_VER:
+        columns = [row[1] for row in cursor.execute("""PRAGMA table_info(import_history)""")]
+        if columns and 'album_id' not in columns:
+            cursor.execute("""ALTER TABLE import_history ADD COLUMN album_id INTEGER""")
+
+        curr_version = MIGRATION_16_VER
+
     ## ___________________________________________________________________
 
     # Update version in db

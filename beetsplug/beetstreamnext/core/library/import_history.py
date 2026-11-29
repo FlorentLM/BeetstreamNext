@@ -60,6 +60,7 @@ def _row(run_path: str, outcome: str, record: dict[str, Any], ts: float) -> dict
         'path': record.get('path') or run_path,
         'tracks': record.get('tracks'),
         'mb_albumid': record.get('mb_albumid'),
+        'album_id': record.get('album_id'),
     }
 
 
@@ -116,8 +117,8 @@ def record_run(run_path: str, results: dict[str, list[dict[str, Any]]]) -> int:
 
             db.executemany(
                 """
-                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid)
-                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid)
+                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid, album_id)
+                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid, :album_id)
                 """, rows
             )
 

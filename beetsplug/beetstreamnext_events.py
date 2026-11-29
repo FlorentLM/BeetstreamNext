@@ -168,7 +168,9 @@ class BeetstreamNextEvents(BeetsPlugin):
         if not (mbid and MBID_RE.match(mbid)):
             mbid = None
 
-        self._write({'event': 'imported', 'tracks': len(items), 'mb_albumid': mbid, **info})
+        album_id = items[0].get('album_id') if items else None
+
+        self._write({'event': 'imported', 'tracks': len(items), 'mb_albumid': mbid, 'album_id': album_id, **info})
 
     def _on_exit(self, lib) -> None:
         with self._lock:

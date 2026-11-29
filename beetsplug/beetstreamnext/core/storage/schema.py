@@ -240,7 +240,8 @@ def initialise_db() -> None:
             album TEXT NOT NULL DEFAULT '',
             path TEXT NOT NULL,            -- album subfolder
             tracks INTEGER,
-            mb_albumid TEXT                -- matched MusicBrainz release
+            mb_albumid TEXT,               -- matched MusicBrainz release
+            album_id INTEGER               -- beets album ID after import
         )
         """
     )

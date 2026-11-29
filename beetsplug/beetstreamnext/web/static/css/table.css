@@ -63,6 +63,13 @@
     background-color: var(--overlay-weak);
 }
 
+/* Select all the album an action applies to */
+.tabulator-row.lib-row-album,
+.tabulator-row.lib-row-album:hover {
+    background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+    box-shadow: inset 3px 0 var(--primary);
+}
+
 .tabulator-row .tabulator-cell {
     border-right: none;
 }

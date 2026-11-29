@@ -579,16 +579,32 @@
                             const play = document.createElement('span');
                             play.className = 'lib-menu-play';
                             play.append(icon('play_arrow'), 'Play');
+
+                            // Album actions: hovering a track highlights all the album's rows
+                            const showAlbum = shown => table.getRows().forEach(r => r.getElement().classList.toggle(
+                                'lib-row-album', shown && r.getData().album_id === data.album_id));
+                            const forAlbum = item => {
+                                if (!data.album_id) return item;
+                                requestAnimationFrame(() => {
+                                    const menuItem = item.label.closest('.tabulator-menu-item');
+                                    menuItem?.addEventListener('mouseenter', () => showAlbum(true));
+                                    menuItem?.addEventListener('mouseleave', () => showAlbum(false));
+                                });
+                                return item;
+                            };
+
                             return [
                                 {label: play, disabled: !data.id, action: () => playRow(row)},
-                                ...(spec.retag ? [{label: retagForm(spec.retag, data.album_id), disabled: !data.album_id, action: event => event.stopPropagation()}] : []),
-                                ...(spec.albumRun ? spec.albumCommands.map(command =>
-                                    albumCommand(spec.albumRun, command.name, data.album_id, command.icon, command.label)) : []),
-                                ...(spec.albumRemove ? [{
-                                    label: menuLabel(document.getElementById('libRemoveIcon').content.cloneNode(true), 'Remove from library'),
-                                    disabled: !data.album_id,
-                                    action: () => htmx.ajax('GET', spec.albumRemove, {target: '#albumModalBody', values: {album_id: data.album_id}})
-                                }] : []),
+                                ...[
+                                    ...(spec.retag ? [{label: retagForm(spec.retag, data.album_id), disabled: !data.album_id, action: event => event.stopPropagation()}] : []),
+                                    ...(spec.albumRun ? spec.albumCommands.map(command =>
+                                        albumCommand(spec.albumRun, command.name, data.album_id, command.icon, command.label)) : []),
+                                    ...(spec.albumRemove ? [{
+                                        label: menuLabel(document.getElementById('libRemoveIcon').content.cloneNode(true), 'Remove from library'),
+                                        disabled: !data.album_id,
+                                        action: () => htmx.ajax('GET', spec.albumRemove, {target: '#albumModalBody', values: {album_id: data.album_id}})
+                                    }] : []),
+                                ].map(forAlbum),
                                 {separator: true},
                                 ...spec.columns.map(detail)
                             ];
@@ -625,6 +641,9 @@
                 });
                 el.tabulatorTable = table;
                 table.on('tableBuilt', () => el.dispatchEvent(new CustomEvent('table:ready', {bubbles: true, detail: table})));
+                if (spec.details) {
+                    table.on('menuClosed', () => el.querySelectorAll('.lib-row-album').forEach(r => r.classList.remove('lib-row-album')));
+                }
 
                 if (spec.play) {
                     trackTables.add(table);

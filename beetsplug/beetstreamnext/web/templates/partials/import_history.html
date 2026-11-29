@@ -36,6 +36,7 @@
             {% set album_html %}
                 {{ e.label }}
                 <p class="history-sub">{{ e.path }}</p>
+                {% if e.dest_path and e.dest_path != e.path %}<p class="history-sub">→ {{ e.dest_path }}</p>{% endif %}
                 {% if e.mb_albumid %}
                     <p class="history-sub">{% if e.source %}{{ e.source }}: {% endif %}
                         {%- if e.source_url %}<a href="{{ e.source_url }}" target="_blank" rel="noopener noreferrer"

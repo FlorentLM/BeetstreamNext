@@ -21,6 +21,8 @@ INTERACTIVE_ENV_VAR = 'BSN_IMPORT_INTERACTIVE'  # when set, a `quiet: yes` in th
 
 MBID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 
+FILE_OPERATIONS = ('move', 'copy', 'link', 'hardlink', 'reflink')     # beets' order of precedence
+
 
 class BeetstreamNextEvents(BeetsPlugin):
 
@@ -171,12 +173,31 @@ class BeetstreamNextEvents(BeetsPlugin):
         if release_id and not source and MBID_RE.match(release_id):
             source = 'MusicBrainz'
 
+        dest_dirs = []
+        for item in items:
+            if item.get('path'):
+                folder = os.path.dirname(os.fsdecode(item.get('path')))
+                if folder not in dest_dirs:
+                    dest_dirs.append(folder)
+
+        dest = dest_dirs[0] if len(dest_dirs) == 1 else os.path.commonpath(dest_dirs) if dest_dirs else None
+
+        file_op = None
+        for operation in FILE_OPERATIONS:
+            if session.config[operation].get():
+                file_op = operation
+                break
+
         self._write({
             'event': 'imported',
             'tracks': len(items),
             'mb_albumid': release_id,
             'data_source': source,
-            'album_id': first.get('album_id'), **info
+            'album_id': first.get('album_id'),
+            'dest_path': dest,
+            'file_op': file_op,
+            'wrote_tags': bool(session.config['write'].get()),
+            **info
         })
 
     def _on_exit(self, lib) -> None:

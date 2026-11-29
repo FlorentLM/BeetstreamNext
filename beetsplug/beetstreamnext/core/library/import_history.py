@@ -64,6 +64,9 @@ def _row(run_path: str, outcome: str, record: dict[str, Any], ts: float) -> dict
         'mb_albumid': record.get('mb_albumid'),
         'data_source': record.get('data_source'),
         'album_id': record.get('album_id'),
+        'dest_path': record.get('dest_path'),
+        'file_op': record.get('file_op'),
+        'wrote_tags': record.get('wrote_tags'),
     }
 
 
@@ -121,8 +124,10 @@ def record_run(run_path: str, results: dict[str, list[dict[str, Any]]]) -> int:
 
             db.executemany(
                 """
-                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid)
-                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid)
+                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid, data_source,
+                                            album_id, dest_path, file_op, wrote_tags)
+                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid, :data_source,
+                        :album_id, :dest_path, :file_op, :wrote_tags)
                 """, rows
             )
 
@@ -197,7 +202,7 @@ def list_history(outcome: str | None = None, limit: int = HISTORY_MAX_ROWS) -> l
         entries.append({
             **dict(r), 'label': album_label(dict(r)),
             'when': datetime.fromtimestamp(r['ts']).strftime('%Y-%m-%d %H:%M'),
-            'exists': Path(r['path']).is_dir(),
+            'exists': Path(r['dest_path'] or r['path']).is_dir(),
             'parent': parent if r['outcome'] == 'skipped' and parent in shared else None,
             'siblings': shared.get(parent, 0),
             'source': source,

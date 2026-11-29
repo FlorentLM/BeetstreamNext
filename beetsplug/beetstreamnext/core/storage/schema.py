@@ -242,7 +242,10 @@ def initialise_db() -> None:
             tracks INTEGER,
             mb_albumid TEXT,               -- matched release, in 'data_source'
             data_source TEXT,              -- MusicBrainz, Deezer, Spotify, etc
-            album_id INTEGER               -- beets album ID after import
+            album_id INTEGER,              -- beets album ID after import
+            dest_path TEXT,                -- album folder after import
+            file_op TEXT,                  -- move, copy, link, hardlink, reflink
+            wrote_tags INTEGER             -- whether beets wrote tags to the files
         )
         """
     )

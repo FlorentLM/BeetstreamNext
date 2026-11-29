@@ -157,7 +157,7 @@ def route_import_history_reimport(entry_id: int) -> str:
         if entry['album_id'] is None:
             return _history_partial('This import predates reimporting.', False)
 
-        ok, message = import_session.start(entry['path'], album_id=entry['album_id'])
+        ok, message = import_session.start(entry['dest_path'] or entry['path'], album_id=entry['album_id'])
         return _history_partial('' if ok else message, ok)
 
     path = entry['path']

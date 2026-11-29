@@ -582,10 +582,8 @@
                             return [
                                 {label: play, disabled: !data.id, action: () => playRow(row)},
                                 ...(spec.retag ? [{label: retagForm(spec.retag, data.album_id), disabled: !data.album_id, action: event => event.stopPropagation()}] : []),
-                                ...(spec.albumRun ? [
-                                    albumCommand(spec.albumRun, 'mbsync', data.album_id, 'cloud_download', 'Refresh from source'),
-                                    albumCommand(spec.albumRun, 'update', data.album_id, 'cached', 'Re-read files'),
-                                ] : []),
+                                ...(spec.albumRun ? spec.albumCommands.map(command =>
+                                    albumCommand(spec.albumRun, command.name, data.album_id, command.icon, command.label)) : []),
                                 ...(spec.albumRemove ? [{
                                     label: menuLabel(document.getElementById('libRemoveIcon').content.cloneNode(true), 'Remove from library'),
                                     disabled: !data.album_id,

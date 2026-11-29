@@ -56,17 +56,27 @@ RELEASE_ID = re.compile(r'[A-Za-z0-9][\w.:/?=&%#+~-]{0,199}')
 class BeetsCommand(NamedTuple):
     verb: str                           # Import console status ("Refreshing /music/...")
     noun: str                           # Notifications ("Refresh of /music/... is waiting for your input")
-    plugin: str | None = None           # Plugin that has the command
-    album_option: str | None = None     # Option making the query select albums
+    args: tuple[str, ...] = ()          # Arguments to run the command on one album
+    label: str = ''                     # Library table menu
+    icon: str = ''
+    loads: str | None = None            # Plugin loaded for the run
+    requires: str | None = None         # Plugin that must be installed/enabled (otherwise menu doesn't offer it)
 
 
 BEETS_COMMANDS = {
     'import': BeetsCommand('Importing', 'Import'),
-    'mbsync': BeetsCommand('Refreshing', 'Refresh', plugin='mbsync'),    # mbsync has no album option
-    'update': BeetsCommand('Re-reading', 'Re-read', album_option='-a'),
+
+    'mbsync': BeetsCommand('Refreshing', 'Refresh', ('id:{id}', 'album_id:{id}'),
+                           'Refresh from source', 'cloud_download', loads='mbsync'),
+    'update': BeetsCommand('Re-reading', 'Re-read', ('-a', 'id:{id}'),
+                           'Re-read files', 'cached'),
+    'lastgenre': BeetsCommand('Fetching genres for', 'Genre fetch', ('-f', '-a', 'id:{id}'),     # -f: replace existing genres
+                              'Refresh genres', 'genres', requires='lastgenre'),
+    'lyrics': BeetsCommand('Fetching lyrics for', 'Lyrics fetch', ('album_id:{id}',),    # missing lyrics only
+                           'Fetch missing lyrics', 'lyrics', requires='lyrics'),
 }
 
-ALBUM_COMMANDS = ('mbsync', 'update')
+ALBUM_COMMANDS = tuple(name for name, command in BEETS_COMMANDS.items() if command.args)
 
 IMPORT_PUSH_INTERVAL = 0.5     # max seconds between live import log updates
 PROMPT_IDLE_SECONDS = 0.6
@@ -204,7 +214,7 @@ class ImportSession:
                         if domain in search_id.lower():
                             source = name
 
-                    plugins = _config_plugins()
+                    plugins = config_plugins()
 
                     if source and plugins is not None and source.lower() not in plugins:
                         return False, f"The {source} plugin isn't enabled in your beets config."
@@ -230,7 +240,7 @@ class ImportSession:
                 return False, ("Refusing to import: beets config is set to allow writing tags or copying/moving files. "
                                 "Enable 'allow_disk_writes' in BeetstreamNext to allow this.")
 
-            reporting = import_results.reset(BEETS_IMPORT_RESULTS_PATH) and _config_plugins() is not None
+            reporting = import_results.reset(BEETS_IMPORT_RESULTS_PATH) and config_plugins() is not None
 
             args = ['import']
             if quiet:
@@ -269,7 +279,7 @@ class ImportSession:
     def run_on_album(self, name: str, album_id: int) -> tuple[bool, str]:
         """Run one of ALBUM_COMMANDS on a library album, in the import console."""
 
-        plugin, album_option = BEETS_COMMANDS[name].plugin, BEETS_COMMANDS[name].album_option
+        spec = BEETS_COMMANDS[name]
 
         with self._lock:
             if self.is_running():
@@ -283,17 +293,18 @@ class ImportSession:
                 return False, ("Refusing to run: beets config is set to allow writing tags or moving files. "
                                "Enable 'allow_disk_writes' in BeetstreamNext to allow this.")
 
+            plugins = config_plugins() or []
+            if spec.requires and spec.requires not in plugins:
+                return False, f"The {spec.requires} plugin isn't enabled in your beets config."
+
             if name == 'mbsync':
                 source = album.get('data_source') or 'MusicBrainz'
-                if source.lower() not in (_config_plugins() or []):
+                if source.lower() not in plugins:
                     return False, f"The {source} plugin isn't enabled in your beets config."
 
-            # `id:N` is exact for albums. mbsync also syncs singletons matching the query:
-            # `album_id:N` keeps it to this album's tracks (singletons have none)
-            query = ['id:' + str(album_id)] if album_option else [f'id:{album_id}', f'album_id:{album_id}']
-            args = [name, *([album_option] if album_option else []), *query]
+            args = [name, *(arg.format(id=album_id) for arg in spec.args)]
+            command = _beet_command(args, [spec.loads] if spec.loads else [])
 
-            command = _beet_command(args, [plugin] if plugin else [])
             if not self._spawn(command, {}, os.fsdecode(album.item_dir()), name, album_id):
                 return False, f'Failed to start beets {name}.'
 
@@ -666,7 +677,7 @@ def commit_likes(subsonic_id: str, key: str, value: Any) -> None:
         bsn_logger.warning(f"Failed to mirror '{key}' to beets {entity_type} {beets_id}: {e}")
 
 
-def _config_plugins() -> list[str] | None:
+def config_plugins() -> list[str] | None:
     """Plugins the beets config loads (BeetstreamNext itself left out), None if it can't be read."""
     try:
         return [p for p in beets.config['plugins'].as_str_seq() if p != 'beetstreamnext']
@@ -680,7 +691,7 @@ def _beet_command(args: list[str], extra_plugins: list[str]) -> list[str]:
     command = [sys.executable, '-m', 'beets', '-P', 'beetstreamnext']
 
     # -p replaces the config's list: without it readable, leave beets to load the config's own
-    plugins = _config_plugins()
+    plugins = config_plugins()
     if plugins is not None:
         command += ['-p', ','.join(dict.fromkeys([*plugins, *extra_plugins]))]
 

@@ -12,7 +12,7 @@ from beetsplug.beetstreamnext.core.library.browse import LibraryView
 from beetsplug.beetstreamnext.utils.text import format_bytes
 from beetsplug.beetstreamnext.core.runtime.logging import bsn_logger, mem_log
 from beetsplug.beetstreamnext.core.library.maintenance import cache_breakdown
-from beetsplug.beetstreamnext.core.library.beets.interaction import read_config, is_import_safe
+from beetsplug.beetstreamnext.core.library.beets.interaction import BEETS_COMMANDS, ALBUM_COMMANDS, config_plugins, read_config, is_import_safe
 from beetsplug.beetstreamnext.core.accounts.users_crud import list_users
 from beetsplug.beetstreamnext.core.services.radio import list_radios
 from beetsplug.beetstreamnext.core.services.external.lastfm import lastfm_service
@@ -298,11 +298,21 @@ def route_settings() -> flask.Response:
         for name in (*default_cols, *(n for n in library_types if n not in default_cols))
     ]
 
+    # Only commands allowed by beets config
+    plugins = config_plugins() or []
+
+    album_commands = []
+    for name in ALBUM_COMMANDS:
+        command = BEETS_COMMANDS[name]
+        if not command.requires or command.requires in plugins:
+            album_commands.append({'name': name, 'label': command.label, 'icon': command.icon})
+
     resp = flask.make_response(
         flask.render_template(
             'settings.html',
             users=users,
             library_columns=library_columns,
+            album_commands=album_commands,
             cache_size=cache_size,
             cache_sizes=cache_sizes,
             radios=list_radios(flask.session['username']),

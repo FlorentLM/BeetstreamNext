@@ -88,7 +88,7 @@ beet beetstreamnext
 
 Plugin-mode flags:
 
-`--create-user`, `--update-user USERNAME`, `--delete-user USERNAME`, `--password USERNAME`, `--list-users`, `--clear-cache`, `--backup FILE`, `--restore FILE`, plus `--host`/`--port`/`--threads`/`--debug` to override those settings for a single run.
+`--create-user`, `--update-user USERNAME`, `--delete-user USERNAME`, `--password USERNAME`, `--reset-2fa USERNAME`, `--list-users`, `--clear-cache`, `--backup FILE`, `--restore FILE`, plus `--host`/`--port`/`--threads`/`--debug` to override those settings for a single run.
 
 See [CLI usage](./usage/cli.md#plugin-mode) for the full command reference.
 

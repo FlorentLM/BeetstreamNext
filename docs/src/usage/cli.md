@@ -25,6 +25,7 @@ beet beetstreamnext [options]
 | `-u`, `--update-user USERNAME` | Update an existing user's roles (interactive prompts)                                                      |
 | `-d`, `--delete-user USERNAME` | Delete a user (asks for confirmation)                                                                      |
 | `-p`, `--password USERNAME`    | Change a user's password (interactive prompts)                                                             |
+| `--reset-2fa USERNAME`         | Turn off a user's two-factor authentication                                                                |
 | `--list-users`                 | List all registered users and their roles                                                                  |
 | `--clear-cache`                | Clear the thumbnail and HTTP caches                                                                        |
 | `--backup FILE`                | Back up settings and data to `FILE` (`.tar.gz`), or into a directory.                                      |
@@ -49,6 +50,7 @@ beetstreamnext [command] [username] [options]
 | `update-user [username]` | Update an existing user's roles (interactive prompts)                                |
 | `delete-user [username]` | Delete a user (asks for confirmation)                                                |
 | `passwd [username]`      | Change a user's password (interactive prompts)                                       |
+| `reset-2fa [username]`   | Turn off a user's two-factor authentication                                          |
 | `list-users`             | List all registered users and their key roles                                        |
 | `clear-cache`            | Clear the thumbnail and HTTP caches                                                  |
 | `backup FILE`            | Back up settings and data to `FILE` (`.tar.gz`), or into a directory                 |

@@ -68,7 +68,7 @@ The token can be sent as the `X-Api-Key` header value, `Authorization: Bearer <t
 
 - By default the import follows the same rules as [pinned folders](#pinned-folders). If another import is running, the request is queued.
 
-- With `interactive=true`, Beets waits for you in the **Beets** tab when it needs a decision (and sends an _Import needs input_ [notification](./notifications.md)). Other imports (queued and watched folders) wait behind it until you answer.
+- With `interactive=true`, Beets waits for you in the **Beets** tab when it needs a decision (and sends a _Beets needs input_ [notification](./notifications.md)). Other imports (queued and watched folders) wait behind it until you answer.
 
 > [!NOTE]
 > The control API is only served on `admin` scope listeners by default. You can expose it on the user-facing interface by disabling [`restrict_control_api`](../configuration.md#restrict_control_api).

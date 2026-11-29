@@ -54,7 +54,7 @@ These are shown in the admin panel as _read-only_.
 | **Import started**                          | A `beet import` run starts (from the admin panel, a pinned scan, a Subsonic client's `startScan`, or a watched folder) |
 | **Import completed**                        | An import finishes with exit code `0`                                                                                  |
 | **Import failed**                           | An import finishes with a non-zero exit code                                                                           |
-| **Import needs input**                      | An interactive import is waiting for an answer (once each time it starts waiting)                                      |
+| **Beets needs input**                       | An interactive import, refresh or re-read is waiting for an answer (once each time it starts waiting)                  |
 | **Pinned scan aborted**                     | A queued [pinned folder](./beets-import.md) scan couldn't be started, and the rest of the queue was dropped            |
 | **Login blocked**                           | Too many failed logins locked out a user / IP                                                                          |
 | **Health scan completed**                   | A library health scan finishes                                                                                         |

@@ -326,6 +326,48 @@
 
     const trackTables = new Set();
 
+    async function runAlbumAction(url, params, error) {
+        const csrfInput = document.querySelector('input[name="csrf_token"]');
+        error.textContent = '';
+        try {
+            const resp = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfInput ? csrfInput.value : ''},
+                body: new URLSearchParams(params)
+            });
+            const result = await resp.json();
+            if (!result.ok) {
+                error.textContent = result.message;
+                return;
+            }
+            document.body.click();      // close the menu
+            document.getElementById('beetsImportLogText')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+        } catch (e) {
+            error.textContent = 'Could not start beets.';
+        }
+    }
+
+    // Right click menu: run a beets command on the album
+    function albumCommand(url, command, albumId, iconName, text) {
+        const label = document.createElement('span');
+        label.className = 'lib-menu-action';
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-outlined';
+        icon.textContent = iconName;
+        const error = document.createElement('span');
+        error.className = 'lib-menu-retag-error';
+        label.append(icon, text, error);
+        return {
+            label,
+            disabled: !albumId,
+            action: event => {
+                event.stopPropagation();    // stay open to show error
+                runAlbumAction(url, {album_id: albumId, command}, error);
+            }
+        };
+    }
+
     // Right click menu: retag album against a release ID
     function retagForm(url, albumId) {
         const form = document.createElement('span');
@@ -351,26 +393,8 @@
             const searchId = input.value.trim();
             if (!searchId) return;
             go.disabled = true;
-            const csrfInput = document.querySelector('input[name="csrf_token"]');
-            try {
-                const resp = await fetch(url, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfInput ? csrfInput.value : ''},
-                    body: new URLSearchParams({album_id: albumId, search_id: searchId})
-                });
-                const result = await resp.json();
-                if (!result.ok) {
-                    error.textContent = result.message;
-                    return;
-                }
-                document.body.click();      // close the menu
-                document.getElementById('beetsImportLogText')?.scrollIntoView({behavior: 'smooth', block: 'center'});
-            } catch (e) {
-                error.textContent = 'Could not start the retag.';
-            } finally {
-                go.disabled = false;
-            }
+            await runAlbumAction(url, {album_id: albumId, search_id: searchId}, error);
+            go.disabled = false;
         };
         go.addEventListener('click', submit);
         input.addEventListener('keydown', event => {
@@ -549,6 +573,10 @@
                             return [
                                 {label: play, disabled: !data.id, action: () => playRow(row)},
                                 ...(spec.retag ? [{label: retagForm(spec.retag, data.album_id), disabled: !data.album_id, action: event => event.stopPropagation()}] : []),
+                                ...(spec.albumRun ? [
+                                    albumCommand(spec.albumRun, 'mbsync', data.album_id, 'sync', 'Refresh from source'),
+                                    albumCommand(spec.albumRun, 'update', data.album_id, 'refresh', 'Re-read files'),
+                                ] : []),
                                 {separator: true},
                                 ...spec.columns.map(detail)
                             ];

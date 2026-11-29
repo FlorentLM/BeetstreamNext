@@ -97,7 +97,8 @@ class Event:
 
 
 VARIABLES = {
-    'path': ('Folder being imported', '/music/Example Album'),
+    'path': ('Folder beets is working on', '/music/Example Album'),
+    'command': ('What beets is running: Import, Refresh or Re-read', 'Import'),
     'status': ('Started, Completed, Failed, Needs input, Aborted, Blocked or Running', None),
     'exit_code': ('Exit code of the beets import', 0),
     'duration': ('How long the import ran for', '1m 23s'),
@@ -162,10 +163,10 @@ EVENTS = {
         notify_type='failure'),
 
     'import_needs_input': Event(
-        label='Import needs input',
+        label='Beets needs input',
         status='needs input',
-        body='The import of {path} is waiting for your input',
-        variables=('path', 'status', 'time'),
+        body='{command} of {path} is waiting for your input',
+        variables=('command', 'path', 'status', 'time'),
         notify_type='warning'),
 
     'import_queue_aborted': Event(

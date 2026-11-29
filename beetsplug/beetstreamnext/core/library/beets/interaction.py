@@ -11,7 +11,7 @@ import threading
 import time
 from contextlib import suppress
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 import beets
 import beets.util
 import confuse
@@ -42,13 +42,30 @@ from beetsplug.beetstreamnext_events import EVENTS_ENV_VAR, INTERACTIVE_ENV_VAR,
 
 IS_WINDOWS = sys.platform == 'win32'
 
-# A release ID or URL as beets' --search-id takes it (never an option)
-RELEASE_ID = re.compile(r'[A-Za-z0-9][\w.:/?=&%#+~-]{0,199}')
-
 if IS_WINDOWS:
     from winpty import PtyProcess
 else:
     import pty
+
+
+# A release ID or URL as beets' --search-id takes it (never an option)
+RELEASE_ID = re.compile(r'[A-Za-z0-9][\w.:/?=&%#+~-]{0,199}')
+
+
+class BeetsCommand(NamedTuple):
+    verb: str                           # Import console status ("Refreshing /music/...")
+    noun: str                           # Notifications ("Refresh of /music/... is waiting for your input")
+    plugin: str | None = None           # Plugin that has the command
+    album_option: str | None = None     # Option making the query select albums
+
+
+BEETS_COMMANDS = {
+    'import': BeetsCommand('Importing', 'Import'),
+    'mbsync': BeetsCommand('Refreshing', 'Refresh', plugin='mbsync'),    # mbsync has no album option
+    'update': BeetsCommand('Re-reading', 'Re-read', album_option='-a'),
+}
+
+ALBUM_COMMANDS = ('mbsync', 'update')
 
 IMPORT_PUSH_INTERVAL = 0.5     # max seconds between live import log updates
 PROMPT_IDLE_SECONDS = 0.6
@@ -108,6 +125,7 @@ class ImportSession:
         self._state: str = 'idle'                # idle, running, needs_input, completed, failed
         self._current_path: str | None = None
         self._album_id: int | None = None        # album being reimported
+        self._command: str = 'import'            # beets command running
         self._output_tail: str = ''              # recent output since the last prompt?
         self._output_seq: int = 0
 
@@ -120,7 +138,8 @@ class ImportSession:
     def status(self) -> dict:
         """Snapshot of current import state."""
         with self._lock:
-            return {'state': self._state, 'path': self._current_path, 'exit_code': self._exit_code}
+            verb = BEETS_COMMANDS[self._command].verb
+            return {'state': self._state, 'path': self._current_path, 'exit_code': self._exit_code, 'action': verb}
 
     def last_finished_at(self) -> float | None:
         with self._lock:
@@ -194,46 +213,27 @@ class ImportSession:
                 return False, ("Refusing to import: beets config is set to allow writing tags or copying/moving files. "
                                 "Enable 'allow_disk_writes' in BeetstreamNext to allow this.")
 
-            library_path = str(app.config['BEETS_DB_PATH'])
+            reporting = import_results.reset(BEETS_IMPORT_RESULTS_PATH) and _config_plugins() is not None
 
-            command = [sys.executable, '-m', 'beets', '-P', 'beetstreamnext']
-
-            reporting = import_results.reset(BEETS_IMPORT_RESULTS_PATH)
-
-            if reporting:
-                try:
-                    plugins = [p for p in beets.config['plugins'].as_str_seq() if p != 'beetstreamnext']
-                except confuse.ConfigError:
-                    reporting = False
-                else:
-                    command += ['-p', ','.join([*plugins, import_results.EVENTS_PLUGIN])]
-
-            config_path = app.config.get('BEETS_CONFIG_PATH')
-            if config_path:
-                command += ['-c', str(config_path)]
-
-            command += ['-l', library_path, 'import']
+            args = ['import']
             if quiet:
-                command.append('-q')
+                args.append('-q')
             elif timid:
-                command.append('-t')     # also confirm strong matches
+                args.append('-t')     # also confirm strong matches
 
             if album_id is not None:
-                command += ['-L', f'id:{album_id}']     # beets never runs -L imports incrementally
+                args += ['-L', f'id:{album_id}']     # beets never runs -L imports incrementally
                 if search_id:
-                    command += ['--search-id', search_id]
+                    args += ['--search-id', search_id]
             else:
                 if quiet and not incremental:
-                    command.append('--noincremental')
+                    args.append('--noincremental')
                 else:
                     # skipped folders too (no matter what `incremental_skip_later` says)
-                    command += ['--incremental', '--noincremental-skip-later']
-                command.append(str(candidate))
+                    args += ['--incremental', '--noincremental-skip-later']
+                args.append(str(candidate))
 
-            env = subprocess_env('NO_COLOR')
-            env.setdefault('TERM', 'xterm-256color')
-            env.setdefault('OPENBLAS_NUM_THREADS', '1')
-            env.setdefault('OMP_NUM_THREADS', '1')
+            env = {}
             if reporting:
                 env[EVENTS_ENV_VAR] = str(BEETS_IMPORT_RESULTS_PATH)
             if not quiet:     # Manual imports: force no skip (companion plugin makes beets forget it)
@@ -241,65 +241,113 @@ class ImportSession:
             if not quiet and (timid or album_id is not None):
                 env[INTERACTIVE_ENV_VAR] = '1'
 
-            if reset_log:
-                try:
-                    open(BEETS_IMPORT_LOG_PATH, 'wb').close()
-                except OSError as e:
-                    bsn_logger.warning(f'Could not reset import log file: {e}')
-            else:
-                try:
-                    with open(BEETS_IMPORT_LOG_PATH, 'a', encoding='utf-8') as f:
-                        f.write(f"\n[beetstreamnext] Next pinned path: {candidate}\n")
-                except OSError:
-                    pass
+            command = _beet_command(args, [import_results.EVENTS_PLUGIN] if reporting else [])
+            note = None if reset_log else f'Next pinned path: {candidate}'
+            if not self._spawn(command, env, str(candidate), 'import', album_id, note):
+                return False, 'Failed to start the import process.'
 
-            if IS_WINDOWS:
-                try:
-                    proc = PtyProcess.spawn(command, env=env)
-                except Exception as e:
-                    bsn_logger.error(f'Failed to start beets import: {e}')
-                    return False, 'Failed to start the import process.'
-
-                self._proc = proc
-                self._master_fd = None
-                pump_thread = threading.Thread(target=self._pump_output_windows, args=(proc,), daemon=True)
-                pid_for_log = proc.pid
-
-            else:
-                master_fd, slave_fd = pty.openpty()
-                try:
-                    proc = subprocess.Popen(  # noqa: S603 argument list, no shell  # nosec B603 (argument list, no shell)
-                        command, stdin=slave_fd, stdout=slave_fd, stderr=slave_fd,
-                        close_fds=True, start_new_session=True, env=env,
-                    )
-
-                except Exception as e:
-                    os.close(master_fd)
-                    bsn_logger.error(f'Failed to start beets import: {e}')
-                    return False, 'Failed to start the import process.'
-
-                finally:
-                    os.close(slave_fd)
-
-                self._proc = proc
-                self._master_fd = master_fd
-                pump_thread = threading.Thread(target=self._pump_output_posix, args=(proc, master_fd), daemon=True)
-                pid_for_log = proc.pid
-
-            self._current_path = str(candidate)
-            self._album_id = album_id
-            self._state = 'running'
-            self._output_tail = ''
-            self._exit_code = None
-            self._started_at = time.monotonic()
-
-            pump_thread.start()
-
-            bsn_logger.info(f"Started beets import (pid {pid_for_log}) on '{candidate}': "
-                             f"{' '.join(shlex.quote(c) for c in command)}")
-            self._push_status()
             notify('import_started', path=self._current_path)
             return True, 'Import started.'
+
+    def run_on_album(self, name: str, album_id: int) -> tuple[bool, str]:
+        """Run one of ALBUM_COMMANDS on a library album, in the import console."""
+
+        plugin, album_option = BEETS_COMMANDS[name].plugin, BEETS_COMMANDS[name].album_option
+
+        with self._lock:
+            if self.is_running():
+                return False, 'An import is already running.'
+
+            album = app.config['lib'].get_album(album_id)
+            if album is None:
+                return False, 'That album is no longer in the library.'
+
+            if not is_import_safe() and not settings_store.get('allow_disk_writes'):
+                return False, ("Refusing to run: beets config is set to allow writing tags or moving files. "
+                               "Enable 'allow_disk_writes' in BeetstreamNext to allow this.")
+
+            if name == 'mbsync':
+                source = album.get('data_source') or 'MusicBrainz'
+                if source.lower() not in (_config_plugins() or []):
+                    return False, f"The {source} plugin isn't enabled in your beets config."
+
+            # `id:N` is exact for albums. mbsync also syncs singletons matching the query:
+            # `album_id:N` keeps it to this album's tracks (singletons have none)
+            query = ['id:' + str(album_id)] if album_option else [f'id:{album_id}', f'album_id:{album_id}']
+            args = [name, *([album_option] if album_option else []), *query]
+
+            command = _beet_command(args, [plugin] if plugin else [])
+            if not self._spawn(command, {}, os.fsdecode(album.item_dir()), name, album_id):
+                return False, f'Failed to start beets {name}.'
+
+            return True, f'beets {name} started.'
+
+    def _spawn(self, command: list[str], env_extra: dict[str, str], path: str, name: str,
+               album_id: int | None, note: str | None = None) -> bool:
+        """Start a beets process in a pty, its output going to the import console. Called with the lock held."""
+
+        env = subprocess_env('NO_COLOR')
+        env.setdefault('TERM', 'xterm-256color')
+        env.setdefault('OPENBLAS_NUM_THREADS', '1')
+        env.setdefault('OMP_NUM_THREADS', '1')
+        env.update(env_extra)
+
+        if note is None:
+            try:
+                open(BEETS_IMPORT_LOG_PATH, 'wb').close()
+            except OSError as e:
+                bsn_logger.warning(f'Could not reset import log file: {e}')
+        else:
+            try:
+                with open(BEETS_IMPORT_LOG_PATH, 'a', encoding='utf-8') as f:
+                    f.write(f"\n[beetstreamnext] {note}\n")
+            except OSError:
+                pass
+
+        if IS_WINDOWS:
+            try:
+                proc = PtyProcess.spawn(command, env=env)
+            except Exception as e:
+                bsn_logger.error(f'Failed to start beets {name}: {e}')
+                return False
+
+            self._proc = proc
+            self._master_fd = None
+            pump_thread = threading.Thread(target=self._pump_output_windows, args=(proc,), daemon=True)
+
+        else:
+            master_fd, slave_fd = pty.openpty()
+            try:
+                proc = subprocess.Popen(  # noqa: S603 argument list, no shell  # nosec B603 (argument list, no shell)
+                    command, stdin=slave_fd, stdout=slave_fd, stderr=slave_fd,
+                    close_fds=True, start_new_session=True, env=env,
+                )
+
+            except Exception as e:
+                os.close(master_fd)
+                bsn_logger.error(f'Failed to start beets {name}: {e}')
+                return False
+
+            finally:
+                os.close(slave_fd)
+
+            self._proc = proc
+            self._master_fd = master_fd
+            pump_thread = threading.Thread(target=self._pump_output_posix, args=(proc, master_fd), daemon=True)
+
+        self._current_path = path
+        self._album_id = album_id
+        self._command = name
+        self._state = 'running'
+        self._output_tail = ''
+        self._exit_code = None
+        self._started_at = time.monotonic()
+
+        pump_thread.start()
+
+        bsn_logger.info(f"Started beets {name} (pid {proc.pid}) on '{path}': {' '.join(shlex.quote(c) for c in command)}")
+        self._push_status()
+        return True
 
     def start_pinned(self, entries: list[dict]) -> tuple[bool, str]:
         """
@@ -393,7 +441,7 @@ class ImportSession:
         return True
 
     def _announce_prompt(self) -> None:
-        notify('import_needs_input', path=self._current_path)
+        notify('import_needs_input', path=self._current_path, command=BEETS_COMMANDS[self._command].noun)
         self._push_status()
 
     def _prompt_if_idle(self, seq: int) -> None:
@@ -409,27 +457,30 @@ class ImportSession:
             self._finished_at = time.time()
             self._state = 'completed' if exit_code == 0 else 'failed'
             path = self._current_path
+            name = self._command
             reimport = self._album_id is not None
             duration = format_elapsed(time.monotonic() - self._started_at) if self._started_at is not None else ''
 
-        log_file.write(f'\n[beetstreamnext] Beets import finished (exit code {exit_code}).\n')
+        log_file.write(f'\n[beetstreamnext] Beets {name} finished (exit code {exit_code}).\n')
         log_file.flush()
 
         self._push_status()
 
-        bsn_logger.info(f'Beets import finished (exit {exit_code})')
+        bsn_logger.info(f'Beets {name} finished (exit {exit_code})')
 
-        event = 'import_completed' if exit_code == 0 else 'import_failed'
+        # Only imports report results (history, notifications)
+        if name == 'import':
+            event = 'import_completed' if exit_code == 0 else 'import_failed'
 
-        results = import_results.read_results(BEETS_IMPORT_RESULTS_PATH)
-        if reimport:
-            results['skipped'] = []     # skipping a reimport keeps the album unchanged
-        results_summary = import_results.summarize(results)
+            results = import_results.read_results(BEETS_IMPORT_RESULTS_PATH)
+            if reimport:
+                results['skipped'] = []     # skipping a reimport keeps the album unchanged
+            results_summary = import_results.summarize(results)
 
-        if import_history.record_run(path, results):
-            admin_events.publish('import-history', '')
+            if import_history.record_run(path, results):
+                admin_events.publish('import-history', '')
 
-        notify(event, path=path, exit_code=exit_code, duration=duration, **results_summary)
+            notify(event, path=path, exit_code=exit_code, duration=duration, **results_summary)
 
         # A reimport using MusicBrainz could have replaced Spotify/Deezer IDs
         try:
@@ -596,6 +647,31 @@ def commit_likes(subsonic_id: str, key: str, value: Any) -> None:
             write_beets_field(entity_type, beets_id, key, value, allow_flex=True)
     except Exception as e:
         bsn_logger.warning(f"Failed to mirror '{key}' to beets {entity_type} {beets_id}: {e}")
+
+
+def _config_plugins() -> list[str] | None:
+    """Plugins the beets config loads (BeetstreamNext itself left out), None if it can't be read."""
+    try:
+        return [p for p in beets.config['plugins'].as_str_seq() if p != 'beetstreamnext']
+    except confuse.ConfigError:
+        return None
+
+
+def _beet_command(args: list[str], extra_plugins: list[str]) -> list[str]:
+    """A `beet` command line on the served library, with the config's plugins and extra ones."""
+
+    command = [sys.executable, '-m', 'beets', '-P', 'beetstreamnext']
+
+    # -p replaces the config's list: without it readable, leave beets to load the config's own
+    plugins = _config_plugins()
+    if plugins is not None:
+        command += ['-p', ','.join(dict.fromkeys([*plugins, *extra_plugins]))]
+
+    config_path = app.config.get('BEETS_CONFIG_PATH')
+    if config_path:
+        command += ['-c', str(config_path)]
+
+    return [*command, '-l', str(app.config['BEETS_DB_PATH']), *args]
 
 
 def album_files(album_id: int, folder: str) -> tuple[list[bytes], str]:

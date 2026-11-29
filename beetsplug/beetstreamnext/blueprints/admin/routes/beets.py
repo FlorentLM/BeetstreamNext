@@ -7,7 +7,7 @@ import flask
 from .. import admin_bp, admin_required
 
 from beetsplug.beetstreamnext.core.library.beets.interaction import (
-    IS_WINDOWS, album_files, htmlify_log, import_session, is_import_safe, read_config
+    ALBUM_COMMANDS, IS_WINDOWS, album_files, htmlify_log, import_session, is_import_safe, read_config
 )
 from beetsplug.beetstreamnext.core.library import import_history
 from beetsplug.beetstreamnext.core.library.beets.import_results import album_label
@@ -68,6 +68,19 @@ def route_library_retag() -> flask.Response:
         album_id=flask.request.form.get('album_id', type=int) or 0,
         search_id=(flask.request.form.get('search_id') or '').strip(),
     )
+    return flask.jsonify({'ok': ok, 'message': message, **import_session.status()})
+
+
+@admin_bp.route('/beets/library/run', methods=['POST'])
+@admin_required
+def route_library_run() -> flask.Response:
+    """Run command on a library album."""
+
+    command = flask.request.form.get('command', '')
+    if command not in ALBUM_COMMANDS:
+        return flask.jsonify({'ok': False, 'message': 'Unknown command.', **import_session.status()})
+
+    ok, message = import_session.run_on_album(command, flask.request.form.get('album_id', type=int) or 0)
     return flask.jsonify({'ok': ok, 'message': message, **import_session.status()})
 
 

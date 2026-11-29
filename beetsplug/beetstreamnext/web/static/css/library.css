@@ -424,6 +424,17 @@
     font-weight: 600
 }
 
+.tabulator-menu .lib-menu-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem
+}
+
+.tabulator-menu .lib-menu-action .lib-menu-retag-error {
+    flex-basis: 100%
+}
+
 .tabulator-menu .lib-menu-retag {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

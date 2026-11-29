@@ -327,6 +327,7 @@
             return {
                 state: 'idle',
                 statusPath: '',
+                statusAction: 'Importing',
                 starting: false,
                 startMessage: '',
                 startOk: true,
@@ -343,7 +344,7 @@
                 },
                 get label() {
                     if (this.live && this.statusPath) {
-                        return (this.state === 'running' ? 'Importing ' : 'Waiting for input on ') + this.statusPath;
+                        return (this.state === 'running' ? this.statusAction + ' ' : 'Waiting for input on ') + this.statusPath;
                     }
                     return LABELS[this.state] || this.state;
                 },
@@ -398,6 +399,7 @@
                     const prompted = status.state === 'needs_input' && this.state !== 'needs_input';
                     this.state = status.state;
                     this.statusPath = status.path || '';
+                    this.statusAction = status.action || 'Importing';
 
                     const stdin = this.$refs.stdin;
                     if (prompted && (document.activeElement === document.body || document.activeElement === stdin)) {

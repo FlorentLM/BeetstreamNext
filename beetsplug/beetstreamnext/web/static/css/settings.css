@@ -2411,6 +2411,12 @@ input:focus, select:focus {
     margin-top: 0.4rem;
 }
 
+.modal-content .flash-static {
+    padding: 0.6rem 0.9rem;
+    margin: -0.4rem 0 1rem;
+    font-size: 0.85rem;
+}
+
 .switch input:checked ~ .switch-track::before {
     transform: translateX(1.1rem);
 }

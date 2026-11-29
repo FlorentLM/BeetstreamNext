@@ -76,7 +76,7 @@
                             hx-post="{{ url_for('admin.route_import_history_remove', entry_id=e.id) }}"
                             hx-vals='{"csrf_token": "{{ csrf_token() }}"}'
                             hx-target="#importHistory" hx-swap="innerHTML"><span aria-hidden="true"
-                            class="material-symbols-outlined">close</span></button>
+                            class="material-symbols-outlined">close_small</span></button>
                 </div>
             {% endset %}
             {% set _ = table_rows.append({

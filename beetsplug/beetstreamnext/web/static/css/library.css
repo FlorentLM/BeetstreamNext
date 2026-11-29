@@ -135,6 +135,12 @@
     font-size: 1.1rem
 }
 
+.tabulator-menu .lib-menu-action svg {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem
+}
+
 .lib-split {
     display: grid;
     grid-template-columns: 13rem minmax(0, 1fr);

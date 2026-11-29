@@ -348,16 +348,25 @@
         }
     }
 
-    // Right click menu: run a beets command on the album
-    function albumCommand(url, command, albumId, iconName, text) {
+    function menuLabel(icon, text) {
         const label = document.createElement('span');
         label.className = 'lib-menu-action';
-        const icon = document.createElement('span');
-        icon.className = 'material-symbols-outlined';
-        icon.textContent = iconName;
+        if (typeof icon === 'string') {
+            const span = document.createElement('span');
+            span.className = 'material-symbols-outlined';
+            span.textContent = icon;
+            icon = span;
+        }
+        label.append(icon, text);
+        return label;
+    }
+
+    // Right click menu: run a beets command on the album
+    function albumCommand(url, command, albumId, iconName, text) {
+        const label = menuLabel(iconName, text);
         const error = document.createElement('span');
         error.className = 'lib-menu-retag-error';
-        label.append(icon, text, error);
+        label.append(error);
         return {
             label,
             disabled: !albumId,
@@ -574,9 +583,14 @@
                                 {label: play, disabled: !data.id, action: () => playRow(row)},
                                 ...(spec.retag ? [{label: retagForm(spec.retag, data.album_id), disabled: !data.album_id, action: event => event.stopPropagation()}] : []),
                                 ...(spec.albumRun ? [
-                                    albumCommand(spec.albumRun, 'mbsync', data.album_id, 'sync', 'Refresh from source'),
-                                    albumCommand(spec.albumRun, 'update', data.album_id, 'refresh', 'Re-read files'),
+                                    albumCommand(spec.albumRun, 'mbsync', data.album_id, 'cloud_download', 'Refresh from source'),
+                                    albumCommand(spec.albumRun, 'update', data.album_id, 'cached', 'Re-read files'),
                                 ] : []),
+                                ...(spec.albumRemove ? [{
+                                    label: menuLabel(document.getElementById('libRemoveIcon').content.cloneNode(true), 'Remove from library'),
+                                    disabled: !data.album_id,
+                                    action: () => htmx.ajax('GET', spec.albumRemove, {target: '#albumModalBody', values: {album_id: data.album_id}})
+                                }] : []),
                                 {separator: true},
                                 ...spec.columns.map(detail)
                             ];

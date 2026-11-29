@@ -24,6 +24,7 @@
         <button type="button" class="lib-preset" data-preset="non-empty" title="Show non-empty" aria-label="Select non-empty">{% include 'icons/show_non-empty.svg' %}</button>
         <button type="button" class="lib-preset" data-preset="default" title="Show default" aria-label="Default">{% include 'icons/show_default.svg' %}</button>
     </template>
+    <template id="libRemoveIcon">{% include 'icons/database_delete.svg' %}</template>
 
     {{ macros.data_table({
         'columns': library_columns,
@@ -35,6 +36,7 @@
         'details': True,
         'retag': url_for('admin.route_library_retag'),
         'albumRun': url_for('admin.route_library_run'),
+        'albumRemove': url_for('admin.route_library_remove'),
         'height': 630,
         'pageSize': 50,
     }) }}

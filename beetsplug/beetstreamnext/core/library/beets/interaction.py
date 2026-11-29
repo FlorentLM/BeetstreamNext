@@ -12,6 +12,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, NamedTuple
+from urllib.parse import urlparse
 import beets
 import beets.util
 import confuse
@@ -19,7 +20,7 @@ import yaml
 
 from beetsplug.beetstreamnext.application import app
 from beetsplug.beetstreamnext.constants import (
-    BEETS_IMPORT_LOG_PATH, BEETS_IMPORT_RESULTS_PATH, ALPHANUM_CHARS, DEFAULT_CONFIG_PATH
+    ALBUM_SOURCE_URLS, BEETS_IMPORT_LOG_PATH, BEETS_IMPORT_RESULTS_PATH, ALPHANUM_CHARS, DEFAULT_CONFIG_PATH, MBID_VALIDATOR
 )
 from beetsplug.beetstreamnext.core.storage.connection import dual_database
 from beetsplug.beetstreamnext.utils.db import library_cache
@@ -189,8 +190,24 @@ class ImportSession:
 
                 if album is None:
                     return False, 'That album is no longer in the library.'
-                if search_id is not None and not RELEASE_ID.fullmatch(search_id):
-                    return False, 'Not a release ID or URL.'
+                if search_id is not None:
+
+                    if not RELEASE_ID.fullmatch(search_id):
+                        return False, 'Not a release ID or URL.'
+
+                    # A UUID is MusicBrainz, a URL is checked by its domain
+                    source = 'MusicBrainz' if MBID_VALIDATOR.match(search_id) else None
+
+                    for name, url in ALBUM_SOURCE_URLS.items():
+                        domain = '.'.join(urlparse(url).netloc.split('.')[-2:])     # www.deezer.com -> deezer.com
+
+                        if domain in search_id.lower():
+                            source = name
+
+                    plugins = _config_plugins()
+
+                    if source and plugins is not None and source.lower() not in plugins:
+                        return False, f"The {source} plugin isn't enabled in your beets config."
 
                 path = os.fsdecode(album.item_dir())
                 quiet = False
@@ -536,10 +553,10 @@ class ImportSession:
                     exit_code = 1
                 self._finish(log_file, exit_code)
 
-    def revert(self, album_id: int, folder: str, delete_files: bool = False) -> tuple[bool, str]:
+    def remove_album(self, album_id: int, folder: str, delete_files: bool = False) -> tuple[bool, str]:
         """
-        Remove an imported album from the library (and optionally its files).
-        Kept in beets incremental history (so watched and incremental scans skip it).
+        Remove an album from the library (and optionally its files inside `folder`).
+        The folder stays in beets incremental history (so watched and incremental scans skip it).
         """
         with self._lock:
             if self.is_running():
@@ -574,7 +591,7 @@ class ImportSession:
                 beets.util.prune_dirs(os.fsencode(folder), lib.directory if in_library else None, clutter=clutter)
 
         bsn_logger.info(
-            f"Reverted the import of '{folder}' (beets album {album_id}){' and its files' if delete_files else ''}"
+            f"Removed beets album {album_id} ('{folder}') from the library{' with its files' if delete_files else ''}"
         )
 
         return True, f'Removed from the library, but {failed} file(s) could not be deleted.' if failed else ''

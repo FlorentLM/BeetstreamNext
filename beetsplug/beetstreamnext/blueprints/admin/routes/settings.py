@@ -72,6 +72,7 @@ _LIBRARY_LINKS = {
     'attr.spotify_track_id': {'pattern': _SPOTIFY_ID, 'url': 'https://open.spotify.com/track/{}'},
     'attr.tidal_album_id': {'pattern': _NUMERIC_ID, 'url': ALBUM_SOURCE_URLS['Tidal']},
     'attr.tidal_track_id': {'pattern': _NUMERIC_ID, 'url': 'https://tidal.com/browse/track/{}'},
+    'attr.beatport_album_id': {'pattern': _NUMERIC_ID, 'url': ALBUM_SOURCE_URLS['Beatport']},
     'discogs_albumid': {'pattern': _NUMERIC_ID, 'url': ALBUM_SOURCE_URLS['Discogs']},
     'discogs_artistid': {'pattern': _NUMERIC_ID, 'url': 'https://www.discogs.com/artist/{}'},
     'discogs_labelid': {'pattern': _NUMERIC_ID, 'url': 'https://www.discogs.com/label/{}'},

@@ -703,8 +703,12 @@
     onSwap('editModalBody', () => Alpine.store('modal').show('editModal'));
 
     // Import revert
-    onSwap('revertModalBody', () => Alpine.store('modal').show('revertModal'));
-    onSwap('importHistory', () => Alpine.store('modal').hide('revertModal'));
+    onSwap('albumModalBody', target => {
+        if (target.childElementCount) Alpine.store('modal').show('albumModal');
+    });
+    onSwap('importHistory', () => Alpine.store('modal').hide('albumModal'));
+
+    document.body.addEventListener('library-changed', () => Alpine.store('modal').hide('albumModal'));
 
     function useBeetsPathResult(target) {
         const results = document.getElementById('beetsImportPathResults');

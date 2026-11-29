@@ -782,13 +782,12 @@
         </div>
     </div>
 
-    <!-- Import revert modal -->
-    <div class="modal-overlay" id="revertModal" x-data="modalPanel('revertModal')"
+    <!-- Album removal modal -->
+    <div class="modal-overlay" id="albumModal" x-data="modalPanel('albumModal')"
          :class="{ active: isOpen }" @click.self="close()">
         <div class="modal-content modal-content-small">
             <button class="close-modal" @click="close()" aria-label="Close">&times;</button>
-            <h2>Revert import</h2>
-            <div id="revertModalBody"></div>
+            <div id="albumModalBody"></div>
         </div>
     </div>
 

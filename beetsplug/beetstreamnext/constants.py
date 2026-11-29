@@ -102,6 +102,7 @@ ALBUM_SOURCE_URLS = {
     'Spotify': 'https://open.spotify.com/album/{}',
     'Tidal': 'https://tidal.com/browse/album/{}',
     'Discogs': 'https://www.discogs.com/release/{}',
+    'Beatport': 'https://www.beatport.com/release/-/{}',
 }
 
 GENRE_MAP = {

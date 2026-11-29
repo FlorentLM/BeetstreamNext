@@ -66,7 +66,7 @@
                         </button>
                         <button type="button" class="pinned-path-remove"
                                 hx-get="{{ url_for('admin.route_import_history_revert', entry_id=e.id) }}"
-                                hx-target="#revertModalBody" hx-swap="innerHTML"
+                                hx-target="#albumModalBody" hx-swap="innerHTML"
                                 {{ 'disabled' if running or not e.in_library }}
                                 title="{{ 'No longer in the library' if not e.in_library else 'Revert this import' }}"
                                 aria-label="Revert this import"><span aria-hidden="true" class="material-symbols-outlined">undo</span>

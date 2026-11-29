@@ -106,6 +106,8 @@
 
     el.addEventListener('table:render', renderBadges);
 
+    document.body.addEventListener('library-changed', () => el.tabulatorTable?.replaceData());
+
     let searchTimer = null;
     search.addEventListener('input', () => {
         clearTimeout(searchTimer);

@@ -5,14 +5,14 @@
     'hardlink': 'Hardlinked from',
     'link': 'Symlinks to',
 } %}
+<h2>{{ title }}</h2>
 {% if error %}
     <p class="confirm-text">{{ error }}</p>
 {% else %}
     <p class="revert-album">{{ label }}</p>
-    <form hx-post="{{ url_for('admin.route_import_history_revert', entry_id=entry.id) }}"
-          hx-target="#importHistory"
-          hx-swap="innerHTML">
+    <form hx-post="{{ action }}" hx-target="{{ target }}" hx-swap="innerHTML">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if album_id %}<input type="hidden" name="album_id" value="{{ album_id }}">{% endif %}
         <p class="confirm-text">This album will be removed from the Beets library.</p>
         <div class="form-group">
             <label class="switch-row" {% if not deletable %}title="No write access to the folder"{% endif %}>
@@ -23,10 +23,10 @@
                 <span>Also delete its {{ files }} files{% if not deletable %}
                     <span class="label-hint">(read-only)</span>{% endif %}</span>
             </label>
-            {% if entry.file_op in operations %}
+            {% if entry and entry.file_op in operations %}
                 <p class="test-result">{{ operations[entry.file_op] }} {{ entry.path }}</p>
             {% endif %}
-            {% if entry.wrote_tags %}
+            {% if entry and entry.wrote_tags %}
                 <p class="test-result">Tags rewritten by beets</p>
             {% endif %}
         </div>
@@ -41,7 +41,7 @@
         {% endif %}
         <div class="confirm-actions">
             <button type="button" class="btn btn-outline" @click="close()">Cancel</button>
-            <button type="submit" class="btn btn-primary">Revert</button>
+            <button type="submit" class="btn btn-primary">{{ submit }}</button>
         </div>
     </form>
 {% endif %}

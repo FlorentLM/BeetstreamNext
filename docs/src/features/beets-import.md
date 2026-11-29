@@ -145,7 +145,10 @@ Beets' option `incremental_skip_later` turns that off, and makes every increment
 
 - **Manual imports and Reimports** (see below) always retry the folder they correspond to, even if it was imported or skipped before. Note that when a folder _contains_ several already-imported albums, Beets will ask about each of them (as it would do for any non-incremental import).
 
-- **The import history** allows you to retry skipped albums (as an interactive import) so you can choose the match yourself.
+- **The import history** also lets you:
+  - **Retry** a skipped album interactively, to choose the match yourself.
+  - **Reimport** an imported album to pick another match (`beet import -L`, confirming every match).
+  - **Revert** an import: the album leaves the library, and its folder can be imported again (watched and incremental scans still skip it). Optionally deletes its files (tracks and cover art only).
 
 > [!IMPORTANT]
 > When Beets merges a disc into an album already in the library (`merge` duplicate action), it saves the result under a weird list of folders and files. Single disc folders are not remembered.

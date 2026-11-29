@@ -102,6 +102,7 @@ class ImportSession:
 
         self._state: str = 'idle'                # idle, running, needs_input, completed, failed
         self._current_path: str | None = None
+        self._album_id: int | None = None        # album being reimported
         self._output_tail: str = ''              # recent output since the last prompt?
         self._output_seq: int = 0
 
@@ -147,10 +148,11 @@ class ImportSession:
             quiet: bool = False,
             incremental: bool = False,
             reset_log: bool = True,
-            timid: bool = False
+            timid: bool = False,
+            album_id: int | None = None
         ) -> tuple[bool, str]:
         """
-        Start a `beet import` against `path`.
+        Start a `beet import` against `path`, or an interactive reimport of album `album_id`.
         """
         with self._lock:
             if self.is_running():
@@ -162,6 +164,11 @@ class ImportSession:
 
             if not candidate.is_absolute():
                 return False, 'Use an absolute path.'
+
+            if album_id is not None:
+                if app.config['lib'].get_album(album_id) is None:
+                    return False, 'That album is no longer in the library.'
+                quiet, timid = False, True
 
             # Pins are validated when added, but the library root or a symlink may have changed since
             if quiet:
@@ -197,12 +204,15 @@ class ImportSession:
             elif timid:
                 command.append('-t')     # also confirm strong matches
 
-            # Always record skipped (or imported) folders no matter what `incremental_skip_later` says
-            if quiet and not incremental:
-                command.append('--noincremental')       # Pinned path: non-incremental
+            if album_id is not None:
+                command += ['-L', f'album_id:{album_id}']     # beets never runs -L imports incrementally
             else:
-                command += ['--incremental', '--noincremental-skip-later']
-            command.append(str(candidate))
+                if quiet and not incremental:
+                    command.append('--noincremental')
+                else:
+                    # skipped folders too (no matter what `incremental_skip_later` says)
+                    command += ['--incremental', '--noincremental-skip-later']
+                command.append(str(candidate))
 
             env = subprocess_env('NO_COLOR')
             env.setdefault('TERM', 'xterm-256color')
@@ -261,6 +271,7 @@ class ImportSession:
                 pid_for_log = proc.pid
 
             self._current_path = str(candidate)
+            self._album_id = album_id
             self._state = 'running'
             self._output_tail = ''
             self._exit_code = None
@@ -382,6 +393,7 @@ class ImportSession:
             self._finished_at = time.time()
             self._state = 'completed' if exit_code == 0 else 'failed'
             path = self._current_path
+            reimport = self._album_id is not None
             duration = format_elapsed(time.monotonic() - self._started_at) if self._started_at is not None else ''
 
         log_file.write(f'\n[beetstreamnext] Beets import finished (exit code {exit_code}).\n')
@@ -394,6 +406,8 @@ class ImportSession:
         event = 'import_completed' if exit_code == 0 else 'import_failed'
 
         results = import_results.read_results(BEETS_IMPORT_RESULTS_PATH)
+        if reimport:
+            results['skipped'] = []     # skipping a reimport keeps the album unchanged
         results_summary = import_results.summarize(results)
 
         if import_history.record_run(path, results):

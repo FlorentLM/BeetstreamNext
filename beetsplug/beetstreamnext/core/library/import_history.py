@@ -70,17 +70,18 @@ def _row(run_path: str, outcome: str, record: dict[str, Any], ts: float) -> dict
 def _drop_superseded(db: sqlite3.Connection, settled: set[str], skipped_again: set[str]) -> None:
     """Remove the rows that reimport will replace (imported or skipped again)."""
 
-    skipped = db.execute(
+    rows = db.execute(
         """
-        SELECT id, path FROM import_history
-        WHERE outcome = 'skipped'
+        SELECT id, outcome, path FROM import_history
         """
     ).fetchall()
 
-    superseded = [
-        (r['id'],) for r in skipped
-        if r['path'] in skipped_again or any(Path(r['path']).is_relative_to(folder) for folder in settled)
-    ]
+    superseded = []
+    for r in rows:
+        imported_again = any(Path(r['path']).is_relative_to(folder) for folder in settled)
+        if imported_again or (r['outcome'] == 'skipped' and r['path'] in skipped_again):
+            superseded.append((r['id'],))
+
     db.executemany(
         """
         DELETE FROM import_history

@@ -164,9 +164,7 @@ class BeetstreamNextEvents(BeetsPlugin):
 
         items = getattr(task, 'imported_items', lambda: [])()
 
-        mbid = items[0].get('mb_albumid') if items else None
-        if not (mbid and MBID_RE.match(mbid)):
-            mbid = None
+        first = items[0] if items else {}
 
         release_id = first.get('mb_albumid') or None
         source = first.get('data_source') or None

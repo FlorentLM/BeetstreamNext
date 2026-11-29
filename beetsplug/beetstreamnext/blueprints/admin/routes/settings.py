@@ -19,7 +19,7 @@ from beetsplug.beetstreamnext.core.services.external.lastfm import lastfm_servic
 from beetsplug.beetstreamnext.core.services.external import audiomuse
 from beetsplug.beetstreamnext.core.services.external.podcastindex import test_podcastindex_connection
 from beetsplug.beetstreamnext.utils.system import is_writable
-from beetsplug.beetstreamnext.constants import APPRISE, RADIO_BROWSER
+from beetsplug.beetstreamnext.constants import ALBUM_SOURCE_URLS, APPRISE, RADIO_BROWSER
 from beetsplug.beetstreamnext.core.config.settings_schema import SETTINGS_SCHEMA, SETTINGS_CATEGORIES
 from beetsplug.beetstreamnext.core.accounts.user_schema import PUBLIC_USER_FIELDS
 from beetsplug.beetstreamnext.blueprints.forms import UserForm, RadioStationForm, AppPasswordForm
@@ -57,13 +57,24 @@ _MUSICBRAINZ = {
     'composers_ids': 'artist',
     'mb_workid': 'work',
 }
-# TODO: Add other IDs (Deezer, Spotify etc)
+# Spotify/Deezer/Tidal plugins have IDs in flexible attributes, Discogs in normal cols
+_NUMERIC_ID = r'\d+'
+_SPOTIFY_ID = r'[0-9A-Za-z]{22}'
 _ISRC = {
     'pattern': r'[A-Z]{2}[A-Z0-9]{3}\d{7}',
     'url': 'https://isrcsearch.ifpi.org/?tab=%22code%22&isrcCode=%22{}%22'
 }
 _LIBRARY_LINKS = {
     **{name: {'pattern': _UUID, 'url': f'https://musicbrainz.org/{kind}/{{}}'} for name, kind in _MUSICBRAINZ.items()},
+    'attr.deezer_album_id': {'pattern': _NUMERIC_ID, 'url': ALBUM_SOURCE_URLS['Deezer']},
+    'attr.deezer_track_id': {'pattern': _NUMERIC_ID, 'url': 'https://www.deezer.com/track/{}'},
+    'attr.spotify_album_id': {'pattern': _SPOTIFY_ID, 'url': ALBUM_SOURCE_URLS['Spotify']},
+    'attr.spotify_track_id': {'pattern': _SPOTIFY_ID, 'url': 'https://open.spotify.com/track/{}'},
+    'attr.tidal_album_id': {'pattern': _NUMERIC_ID, 'url': ALBUM_SOURCE_URLS['Tidal']},
+    'attr.tidal_track_id': {'pattern': _NUMERIC_ID, 'url': 'https://tidal.com/browse/track/{}'},
+    'discogs_albumid': {'pattern': _NUMERIC_ID, 'url': ALBUM_SOURCE_URLS['Discogs']},
+    'discogs_artistid': {'pattern': _NUMERIC_ID, 'url': 'https://www.discogs.com/artist/{}'},
+    'discogs_labelid': {'pattern': _NUMERIC_ID, 'url': 'https://www.discogs.com/label/{}'},
     'isrc': _ISRC,
     'isrcs': _ISRC,
     'barcode': {'pattern': r'\d{8,14}', 'url': 'https://www.barcodelookup.com/{}'},

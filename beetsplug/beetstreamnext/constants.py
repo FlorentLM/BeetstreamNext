@@ -92,9 +92,17 @@ ALPHANUM_CHARS: re.Pattern = re.compile(r'^[a-zA-Z0-9_]+$')
 
 MBID_VALIDATOR = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
 
-# Flexible fields where Spotify/Deezer plugins keep their IDs
-SOURCE_TRACK_ID_FIELDS = ('spotify_track_id', 'deezer_track_id')
-SOURCE_ALBUM_ID_FIELDS = ('spotify_album_id', 'deezer_album_id')
+# Flexible fields where non-MusicBrainz source plugins keep their IDs
+SOURCE_TRACK_ID_FIELDS = ('spotify_track_id', 'deezer_track_id', 'tidal_track_id')
+SOURCE_ALBUM_ID_FIELDS = ('spotify_album_id', 'deezer_album_id', 'tidal_album_id', 'beatport_album_id')
+
+ALBUM_SOURCE_URLS = {
+    'MusicBrainz': 'https://musicbrainz.org/release/{}',
+    'Deezer': 'https://www.deezer.com/album/{}',
+    'Spotify': 'https://open.spotify.com/album/{}',
+    'Tidal': 'https://tidal.com/browse/album/{}',
+    'Discogs': 'https://www.discogs.com/release/{}',
+}
 
 GENRE_MAP = {
     "rnb": "R&B",

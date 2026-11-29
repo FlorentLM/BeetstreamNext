@@ -206,7 +206,7 @@ class ImportSession:
                 command.append('-t')     # also confirm strong matches
 
             if album_id is not None:
-                command += ['-L', f'album_id:{album_id}']     # beets never runs -L imports incrementally
+                command += ['-L', f'id:{album_id}']     # beets never runs -L imports incrementally
             else:
                 if quiet and not incremental:
                     command.append('--noincremental')

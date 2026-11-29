@@ -782,6 +782,16 @@
         </div>
     </div>
 
+    <!-- Import revert modal -->
+    <div class="modal-overlay" id="revertModal" x-data="modalPanel('revertModal')"
+         :class="{ active: isOpen }" @click.self="close()">
+        <div class="modal-content modal-content-small">
+            <button class="close-modal" @click="close()" aria-label="Close">&times;</button>
+            <h2>Revert import</h2>
+            <div id="revertModalBody"></div>
+        </div>
+    </div>
+
     {% include 'partials/radio_modals.html' %}
 
     {% include 'partials/share_modals.html' %}

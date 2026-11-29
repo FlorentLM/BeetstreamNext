@@ -12,6 +12,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 import beets
+import beets.util
 import confuse
 import yaml
 
@@ -469,6 +470,49 @@ class ImportSession:
                     exit_code = 1
                 self._finish(log_file, exit_code)
 
+    def revert(self, album_id: int, folder: str, delete_files: bool = False) -> tuple[bool, str]:
+        """
+        Remove an imported album from the library (and optionally its files).
+        Kept in beets incremental history (so watched and incremental scans skip it).
+        """
+        with self._lock:
+            if self.is_running():
+                return False, 'An import is already running.'
+
+            files, error = album_files(album_id, folder)
+            if error:
+                return False, error
+
+            lib = app.config['lib']
+            with lib.transaction():
+                lib.get_album(album_id).remove(delete=False)
+
+            failed = 0
+            if delete_files:
+                for path in files:
+                    try:
+                        os.remove(path)
+                    except FileNotFoundError:
+                        pass
+                    except OSError as e:
+                        failed += 1
+                        bsn_logger.warning(f'Could not delete {os.fsdecode(path)}: {e}')
+
+                # Empty subfolders, then the folder, then empty parents inside the library folder
+                # (i.e. just like `beet remove -d`)
+                clutter = beets.config['clutter'].as_str_seq()
+                for path in files:
+                    beets.util.prune_dirs(os.path.dirname(path), os.fsencode(folder), clutter=clutter)
+
+                in_library = Path(folder).is_relative_to(os.fsdecode(lib.directory))
+                beets.util.prune_dirs(os.fsencode(folder), lib.directory if in_library else None, clutter=clutter)
+
+        bsn_logger.info(
+            f"Reverted the import of '{folder}' (beets album {album_id}){' and its files' if delete_files else ''}"
+        )
+
+        return True, f'Removed from the library, but {failed} file(s) could not be deleted.' if failed else ''
+
     def stop(self) -> tuple[bool, str]:
         """Terminate the running import and drop queued scans."""
         with self._lock:
@@ -537,6 +581,24 @@ def commit_likes(subsonic_id: str, key: str, value: Any) -> None:
             write_beets_field(entity_type, beets_id, key, value, allow_flex=True)
     except Exception as e:
         bsn_logger.warning(f"Failed to mirror '{key}' to beets {entity_type} {beets_id}: {e}")
+
+
+def album_files(album_id: int, folder: str) -> tuple[list[bytes], str]:
+    """Files of a library album (tracks and art) if all are inside the folder."""
+
+    album = app.config['lib'].get_album(album_id)
+    if album is None:
+        return [], 'That album is no longer in the library.'
+
+    files = [item.path for item in album.items()]
+    if album.artpath:
+        files.append(album.artpath)
+
+    # Moved or copied by beets, or ID now belongs to another album
+    if not all(Path(os.fsdecode(path)).is_relative_to(folder) for path in files):
+        return [], 'The album is no longer in that folder.'
+
+    return files, ''
 
 
 ##

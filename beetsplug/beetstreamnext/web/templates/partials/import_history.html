@@ -47,6 +47,8 @@
             {% set status_html %}
                 {% if e.outcome == 'imported' %}
                     <span class="badge badge-green">Imported{% if e.tracks %} ({{ e.tracks }}){% endif %}</span>
+                {% elif e.cause == 'reverted' %}
+                    <span class="badge badge-amber">Reverted</span>
                 {% else %}
                     <span class="badge badge-amber">Skipped</span>
                 {% endif %}
@@ -61,6 +63,13 @@
                                 {{ 'disabled' if running or not e.exists }}
                                 title="{{ 'The folder is gone' if not e.exists else 'Reimport with another match' }}"
                                 aria-label="Reimport with another match"><span aria-hidden="true" class="material-symbols-outlined">restart_alt</span>
+                        </button>
+                        <button type="button" class="pinned-path-remove"
+                                hx-get="{{ url_for('admin.route_import_history_revert', entry_id=e.id) }}"
+                                hx-target="#revertModalBody" hx-swap="innerHTML"
+                                {{ 'disabled' if running }}
+                                title="Revert this import"
+                                aria-label="Revert this import"><span aria-hidden="true" class="material-symbols-outlined">undo</span>
                         </button>
                     {% elif e.outcome == 'skipped' %}
                         <button type="button" class="pinned-path-remove"
@@ -84,7 +93,7 @@
                 'when': e.when,
                 'album': e.label ~ ' ' ~ e.path ~ ' ' ~ (e.reason or ''),
                 'album_html': album_html,
-                'status': ('Imported' if e.outcome == 'imported' else 'Skipped'),
+                'status': ('Imported' if e.outcome == 'imported' else 'Reverted' if e.cause == 'reverted' else 'Skipped'),
                 'status_html': status_html,
                 'actions': actions_html,
                 '_class': 'history-child' if row.grouped else '',

@@ -42,7 +42,7 @@
     }
 
     function scan() {
-        document.querySelectorAll('.flash').forEach(enhance);
+        document.querySelectorAll('.flash:not(.flash-static)').forEach(enhance);
     }
 
     scan();

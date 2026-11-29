@@ -1,0 +1,47 @@
+{% set operations = {
+    'move': 'Moved from',
+    'copy': 'Copied from',
+    'reflink': 'Copied from',
+    'hardlink': 'Hardlinked from',
+    'link': 'Symlinks to',
+} %}
+{% if error %}
+    <p class="confirm-text">{{ error }}</p>
+{% else %}
+    <p class="revert-album">{{ label }}</p>
+    <form hx-post="{{ url_for('admin.route_import_history_revert', entry_id=entry.id) }}"
+          hx-target="#importHistory"
+          hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="confirm-text">This album will be removed from the Beets library.</p>
+        <div class="form-group">
+            <label class="switch-row" {% if not deletable %}title="No write access to the folder"{% endif %}>
+                <span class="switch switch-danger">
+                    <input type="checkbox" name="delete_files" value="1" {{ 'disabled' if not deletable }}>
+                    <span class="switch-track"></span>
+                </span>
+                <span>Also delete its {{ files }} files{% if not deletable %}
+                    <span class="label-hint">(read-only)</span>{% endif %}</span>
+            </label>
+            {% if entry.file_op in operations %}
+                <p class="test-result">{{ operations[entry.file_op] }} {{ entry.path }}</p>
+            {% endif %}
+            {% if entry.wrote_tags %}
+                <p class="test-result">Tags rewritten by beets</p>
+            {% endif %}
+        </div>
+        {% if not safe or (deletable and only_copies) %}
+            <div class="flash flash-warning flash-static" role="alert">
+                <div>
+                    {% if not safe %}<p>Beets may have modified these files</p>{% endif %}
+                    {% if deletable and only_copies %}
+                        <p>{{ only_copies }}/{{ files }} files aren't hardlinked elsewhere</p>{% endif %}
+                </div>
+            </div>
+        {% endif %}
+        <div class="confirm-actions">
+            <button type="button" class="btn btn-outline" @click="close()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Revert</button>
+        </div>
+    </form>
+{% endif %}

@@ -6,8 +6,12 @@ import flask
 
 from .. import admin_bp, admin_required
 
-from beetsplug.beetstreamnext.core.library.beets.interaction import htmlify_log, import_session, read_config
+from beetsplug.beetstreamnext.core.library.beets.interaction import (
+    IS_WINDOWS, album_files, htmlify_log, import_session, is_import_safe, read_config
+)
 from beetsplug.beetstreamnext.core.library import import_history
+from beetsplug.beetstreamnext.core.library.beets.import_results import album_label
+from beetsplug.beetstreamnext.utils.system import is_writable
 from beetsplug.beetstreamnext.core.library.import_paths import list_pinned_paths, add_pinned_path, remove_pinned_path, set_pinned_incremental, set_pinned_watch
 
 
@@ -169,6 +173,53 @@ def route_import_history_reimport(entry_id: int) -> str:
     ok, message = import_session.start(path)
 
     return _history_partial('' if ok else message, ok)
+
+
+@admin_bp.route('/beets/history/<int:entry_id>/revert', methods=['GET', 'POST'])
+@admin_required
+def route_import_history_revert(entry_id: int) -> str:
+    """
+    GET: revert modal with what deleting the files would do
+    POST: do the removal
+    """
+    entry = import_history.get_entry(entry_id)
+    revertable = entry is not None and entry['outcome'] == 'imported' and entry['album_id'] is not None
+    folder = entry['dest_path'] or entry['path'] if revertable else None
+
+    if flask.request.method == 'POST':
+        if not revertable:
+            return _history_partial('That import cannot be reverted.', False)
+
+        removed, message = import_session.revert(entry['album_id'], folder, delete_files=flask.request.form.get('delete_files') == '1')
+        if removed:
+            import_history.mark_reverted(entry_id)
+
+        return _history_partial(message, not message)
+
+    if not revertable:
+        return flask.render_template('partials/revert_import_form.html', error='That import cannot be reverted.')
+
+    files, error = album_files(entry['album_id'], folder)
+
+    only_copies = 0
+    deletable = True
+    for path in files:
+        if not is_writable(os.path.dirname(path)) or (IS_WINDOWS and not is_writable(path)):
+            deletable = False
+
+        # A symlink or other hard links keep the data
+        try:
+            if not os.path.islink(path) and os.stat(path).st_nlink == 1:
+                only_copies += 1
+        except OSError:
+            pass
+
+    return flask.render_template(
+        'partials/revert_import_form.html',
+        entry=entry, label=album_label(entry), error=error,
+        files=len(files), only_copies=only_copies, deletable=deletable,
+        safe=is_import_safe() if entry['dest_path'] is None else True,
+    )
 
 
 @admin_bp.route('/beets/history/<int:entry_id>/remove', methods=['POST'])

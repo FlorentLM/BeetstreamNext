@@ -700,6 +700,10 @@
     // Edit user forms, lazy-loaded
     onSwap('editModalBody', () => Alpine.store('modal').show('editModal'));
 
+    // Import revert
+    onSwap('revertModalBody', () => Alpine.store('modal').show('revertModal'));
+    onSwap('importHistory', () => Alpine.store('modal').hide('revertModal'));
+
     function useBeetsPathResult(target) {
         const results = document.getElementById('beetsImportPathResults');
         if (results) results.innerHTML = '';

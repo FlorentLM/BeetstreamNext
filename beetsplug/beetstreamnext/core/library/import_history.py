@@ -269,6 +269,20 @@ def visible_groups(rows: list[dict[str, Any]]) -> int:
     return min(groups, MAX_EXTRA_GROUPS)
 
 
+def mark_reverted(entry_id: int) -> None:
+
+    with database() as db:
+        db.execute(
+            """
+            UPDATE import_history
+            SET ts = ?, outcome = 'skipped', cause = 'reverted', reason = NULL, path = COALESCE(dest_path, path),
+                tracks = NULL, mb_albumid = NULL, data_source = NULL, album_id = NULL,
+                dest_path = NULL, file_op = NULL, wrote_tags = NULL
+            WHERE id = ?
+            """, (time.time(), entry_id)
+        )
+
+
 ##
 # Removing
 

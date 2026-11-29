@@ -2375,6 +2375,42 @@ input:focus, select:focus {
     background: var(--primary);
 }
 
+.switch-danger input:checked ~ .switch-track {
+    background: #f87171;
+}
+
+.switch:has(input:disabled),
+.switch input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.revert-album {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-style: italic;
+    margin-bottom: 0.5rem;
+}
+
+/* A switch with its label beside it */
+.switch-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.switch-row:has(input:disabled) {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.flash-warning p + p {
+    margin-top: 0.4rem;
+}
+
 .switch input:checked ~ .switch-track::before {
     transform: translateX(1.1rem);
 }

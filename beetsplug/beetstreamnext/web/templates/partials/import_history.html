@@ -60,15 +60,15 @@
                                 hx-post="{{ url_for('admin.route_import_history_reimport', entry_id=e.id) }}"
                                 hx-vals='{"csrf_token": "{{ csrf_token() }}"}'
                                 hx-target="#importHistory" hx-swap="innerHTML"
-                                {{ 'disabled' if running or not e.exists }}
-                                title="{{ 'The folder is gone' if not e.exists else 'Reimport with another match' }}"
+                                {{ 'disabled' if running or not e.in_library or not e.exists }}
+                                title="{{ 'No longer in the library' if not e.in_library else 'The folder is gone' if not e.exists else 'Reimport with another match' }}"
                                 aria-label="Reimport with another match"><span aria-hidden="true" class="material-symbols-outlined">restart_alt</span>
                         </button>
                         <button type="button" class="pinned-path-remove"
                                 hx-get="{{ url_for('admin.route_import_history_revert', entry_id=e.id) }}"
                                 hx-target="#revertModalBody" hx-swap="innerHTML"
-                                {{ 'disabled' if running }}
-                                title="Revert this import"
+                                {{ 'disabled' if running or not e.in_library }}
+                                title="{{ 'No longer in the library' if not e.in_library else 'Revert this import' }}"
                                 aria-label="Revert this import"><span aria-hidden="true" class="material-symbols-outlined">undo</span>
                         </button>
                     {% elif e.outcome == 'skipped' %}

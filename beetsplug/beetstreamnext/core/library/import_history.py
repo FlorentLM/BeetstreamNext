@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 import time
 from datetime import datetime
@@ -75,13 +76,14 @@ def _drop_superseded(db: sqlite3.Connection, settled: set[str], skipped_again: s
 
     rows = db.execute(
         """
-        SELECT id, outcome, path FROM import_history
+        SELECT id, outcome, path, dest_path FROM import_history
         """
     ).fetchall()
 
     superseded = []
     for r in rows:
-        imported_again = any(Path(r['path']).is_relative_to(folder) for folder in settled)
+        # Where the files were put: a library reimport reports that folder, not the one they were copied from
+        imported_again = any(Path(r['dest_path'] or r['path']).is_relative_to(folder) for folder in settled)
         if imported_again or (r['outcome'] == 'skipped' and r['path'] in skipped_again):
             superseded.append((r['id'],))
 
@@ -191,10 +193,18 @@ def list_history(outcome: str | None = None, limit: int = HISTORY_MAX_ROWS) -> l
         ).fetchall()
 
     shared = _shared_parents()
+    lib = app.config['lib']
 
     entries = []
     for r in rows:
         parent = reimport_parent(r)
+
+        # Reimport starts from library path (not source)
+        album = lib.get_album(r['album_id']) if r['album_id'] is not None else None
+        if album is not None:
+            folder = Path(os.fsdecode(album.item_dir()))
+        else:
+            folder = Path(r['dest_path'] or r['path'])
 
         source = r['data_source'] or ('MusicBrainz' if r['mb_albumid'] else None)
         url = ALBUM_SOURCE_URLS.get(source) if r['mb_albumid'] else None
@@ -202,7 +212,8 @@ def list_history(outcome: str | None = None, limit: int = HISTORY_MAX_ROWS) -> l
         entries.append({
             **dict(r), 'label': album_label(dict(r)),
             'when': datetime.fromtimestamp(r['ts']).strftime('%Y-%m-%d %H:%M'),
-            'exists': Path(r['dest_path'] or r['path']).is_dir(),
+            'exists': folder.is_dir(),
+            'in_library': album is not None,
             'parent': parent if r['outcome'] == 'skipped' and parent in shared else None,
             'siblings': shared.get(parent, 0),
             'source': source,

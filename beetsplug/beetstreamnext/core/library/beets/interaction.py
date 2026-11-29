@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -40,6 +41,9 @@ from beetsplug.beetstreamnext.utils.system import is_writable, read_log
 from beetsplug.beetstreamnext_events import EVENTS_ENV_VAR, INTERACTIVE_ENV_VAR, RETRY_ENV_VAR
 
 IS_WINDOWS = sys.platform == 'win32'
+
+# A release ID or URL as beets' --search-id takes it (never an option)
+RELEASE_ID = re.compile(r'[A-Za-z0-9][\w.:/?=&%#+~-]{0,199}')
 
 if IS_WINDOWS:
     from winpty import PtyProcess
@@ -145,19 +149,33 @@ class ImportSession:
         admin_events.publish('beets-import', {**self.status(), 'lines': htmlify_log()})
 
     def start(self,
-            path: str,
+            path: str | None = None,
             quiet: bool = False,
             incremental: bool = False,
             reset_log: bool = True,
             timid: bool = False,
-            album_id: int | None = None
+            album_id: int | None = None,
+            search_id: str | None = None
         ) -> tuple[bool, str]:
         """
         Start a `beet import` against `path`, or an interactive reimport of album `album_id`.
+        (matched against release `search_id` if passed, ontherwise every match needs confirmation)
         """
         with self._lock:
             if self.is_running():
                 return False, 'An import is already running.'
+
+            if album_id is not None:
+                album = app.config['lib'].get_album(album_id)
+
+                if album is None:
+                    return False, 'That album is no longer in the library.'
+                if search_id is not None and not RELEASE_ID.fullmatch(search_id):
+                    return False, 'Not a release ID or URL.'
+
+                path = os.fsdecode(album.item_dir())
+                quiet = False
+                timid = search_id is None      # a chosen release only asks if it's a weak match
 
             candidate = Path(path).expanduser() if path else None
             if not candidate or not candidate.is_dir():
@@ -165,11 +183,6 @@ class ImportSession:
 
             if not candidate.is_absolute():
                 return False, 'Use an absolute path.'
-
-            if album_id is not None:
-                if app.config['lib'].get_album(album_id) is None:
-                    return False, 'That album is no longer in the library.'
-                quiet, timid = False, True
 
             # Pins are validated when added, but the library root or a symlink may have changed since
             if quiet:
@@ -207,6 +220,8 @@ class ImportSession:
 
             if album_id is not None:
                 command += ['-L', f'id:{album_id}']     # beets never runs -L imports incrementally
+                if search_id:
+                    command += ['--search-id', search_id]
             else:
                 if quiet and not incremental:
                     command.append('--noincremental')
@@ -223,7 +238,7 @@ class ImportSession:
                 env[EVENTS_ENV_VAR] = str(BEETS_IMPORT_RESULTS_PATH)
             if not quiet:     # Manual imports: force no skip (companion plugin makes beets forget it)
                 env[RETRY_ENV_VAR] = '1'
-            if timid and not quiet:
+            if not quiet and (timid or album_id is not None):
                 env[INTERACTIVE_ENV_VAR] = '1'
 
             if reset_log:

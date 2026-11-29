@@ -6,7 +6,7 @@
         <h2>Beets library</h2>
     </div>
     <p class="card-hint">
-        Beets database explorer is read-only for now.
+        Right-click for details or to retag an album.
     </p>
     <div class="lib-toolbar">
         <div class="lib-search">
@@ -33,6 +33,7 @@
         'persist': 'library',
         'play': True,
         'details': True,
+        'retag': url_for('admin.route_library_retag'),
         'height': 630,
         'pageSize': 50,
     }) }}

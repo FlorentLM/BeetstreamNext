@@ -57,6 +57,20 @@ def route_beets_import_input() -> flask.Response:
     return flask.jsonify({'ok': ok, 'message': message, **import_session.status()})
 
 
+@admin_bp.route('/beets/library/retag', methods=['POST'])
+@admin_required
+def route_library_retag() -> flask.Response:
+    """
+    Retag an album against an ID
+    (asks in the import console when it's a weak match)
+    """
+    ok, message = import_session.start(
+        album_id=flask.request.form.get('album_id', type=int) or 0,
+        search_id=(flask.request.form.get('search_id') or '').strip(),
+    )
+    return flask.jsonify({'ok': ok, 'message': message, **import_session.status()})
+
+
 @admin_bp.route('/beets/browse', methods=['GET'])
 @admin_required
 def route_beets_import_browse() -> str:
@@ -161,7 +175,7 @@ def route_import_history_reimport(entry_id: int) -> str:
         if entry['album_id'] is None:
             return _history_partial('This import predates reimporting.', False)
 
-        ok, message = import_session.start(entry['dest_path'] or entry['path'], album_id=entry['album_id'])
+        ok, message = import_session.start(album_id=entry['album_id'])
         return _history_partial('' if ok else message, ok)
 
     path = entry['path']

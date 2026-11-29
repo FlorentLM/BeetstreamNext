@@ -326,6 +326,59 @@
 
     const trackTables = new Set();
 
+    // Right click menu: retag album against a release ID
+    function retagForm(url, albumId) {
+        const form = document.createElement('span');
+        form.className = 'lib-menu-retag';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = 'Retag with release ID or URL';
+        input.setAttribute('aria-label', 'Release ID or URL');
+        input.autocomplete = 'off';
+        input.disabled = !albumId;
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'lib-menu-retag-go';
+        go.title = 'Retag';
+        go.setAttribute('aria-label', 'Retag');
+        go.disabled = !albumId;
+        go.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">sell</span>';
+        const error = document.createElement('span');
+        error.className = 'lib-menu-retag-error';
+        form.append(input, go, error);
+
+        const submit = async () => {
+            const searchId = input.value.trim();
+            if (!searchId) return;
+            go.disabled = true;
+            const csrfInput = document.querySelector('input[name="csrf_token"]');
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfInput ? csrfInput.value : ''},
+                    body: new URLSearchParams({album_id: albumId, search_id: searchId})
+                });
+                const result = await resp.json();
+                if (!result.ok) {
+                    error.textContent = result.message;
+                    return;
+                }
+                document.body.click();      // close the menu
+                document.getElementById('beetsImportLogText')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+            } catch (e) {
+                error.textContent = 'Could not start the retag.';
+            } finally {
+                go.disabled = false;
+            }
+        };
+        go.addEventListener('click', submit);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing) submit();
+        });
+        return form;
+    }
+
     function idLinks(link, value) {
         const ids = link && value ? String(value).match(new RegExp(link.pattern, 'g')) : null;
         return ids && ids.map(id => {
@@ -495,6 +548,7 @@
                             play.append(icon('play_arrow'), 'Play');
                             return [
                                 {label: play, disabled: !data.id, action: () => playRow(row)},
+                                ...(spec.retag ? [{label: retagForm(spec.retag, data.album_id), disabled: !data.album_id, action: event => event.stopPropagation()}] : []),
                                 {separator: true},
                                 ...spec.columns.map(detail)
                             ];

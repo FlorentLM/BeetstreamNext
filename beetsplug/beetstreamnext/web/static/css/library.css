@@ -424,6 +424,44 @@
     font-weight: 600
 }
 
+.tabulator-menu .lib-menu-retag {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .4rem;
+    width: 28rem;
+    max-width: 100%
+}
+
+.tabulator-menu .lib-menu-retag input {
+    padding: .3rem .5rem;
+    font-size: .85rem
+}
+
+.tabulator-menu .lib-menu-retag-go {
+    display: flex;
+    padding: .25rem;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    cursor: pointer
+}
+
+.tabulator-menu .lib-menu-retag-go:hover:not(:disabled) {
+    background: var(--overlay-strong)
+}
+
+.tabulator-menu .lib-menu-retag-error {
+    grid-column: 1 / -1;
+    color: #f87171;
+    font-size: .8rem
+}
+
+.tabulator-menu .lib-menu-retag-error:empty {
+    display: none
+}
+
 .tabulator-menu .tabulator-menu-separator {
     margin: .4rem 0
 }

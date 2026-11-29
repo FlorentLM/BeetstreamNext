@@ -28,7 +28,10 @@ from fontTools.varLib import instancer
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / 'beetsplug' / 'beetstreamnext'
 OUT_DIR = PACKAGE / 'web' / 'static' / 'vendor' / 'fonts'
-SCANNED = [PACKAGE / 'web' / 'templates', PACKAGE / 'web' / 'static' / 'js', PACKAGE / 'blueprints']
+SCANNED = [
+    PACKAGE / 'web' / 'templates', PACKAGE / 'web' / 'static' / 'js', PACKAGE / 'blueprints',
+    PACKAGE / 'core' / 'library' / 'beets',
+]
 
 ##
 

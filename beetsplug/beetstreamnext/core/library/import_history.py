@@ -121,8 +121,8 @@ def record_run(run_path: str, results: dict[str, list[dict[str, Any]]]) -> int:
 
             db.executemany(
                 """
-                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid, data_source, album_id)
-                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid, :data_source, :album_id)
+                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid)
+                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid)
                 """, rows
             )
 

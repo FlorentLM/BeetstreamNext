@@ -5,8 +5,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from beetsplug.beetstreamnext.application import app
+from beetsplug.beetstreamnext.constants import ALBUM_SOURCE_URLS
 from beetsplug.beetstreamnext.core.library.beets.import_results import album_label
 from beetsplug.beetstreamnext.core.runtime.logging import bsn_logger
 from beetsplug.beetstreamnext.core.storage.connection import database
@@ -60,6 +62,8 @@ def _row(run_path: str, outcome: str, record: dict[str, Any], ts: float) -> dict
         'path': record.get('path') or run_path,
         'tracks': record.get('tracks'),
         'mb_albumid': record.get('mb_albumid'),
+        'data_source': record.get('data_source'),
+        'album_id': record.get('album_id'),
     }
 
 
@@ -116,8 +120,8 @@ def record_run(run_path: str, results: dict[str, list[dict[str, Any]]]) -> int:
 
             db.executemany(
                 """
-                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid)
-                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid)
+                INSERT INTO import_history (ts, run_path, outcome, cause, reason, artist, album, path, tracks, mb_albumid, data_source, album_id)
+                VALUES (:ts, :run_path, :outcome, :cause, :reason, :artist, :album, :path, :tracks, :mb_albumid, :data_source, :album_id)
                 """, rows
             )
 
@@ -185,12 +189,18 @@ def list_history(outcome: str | None = None, limit: int = HISTORY_MAX_ROWS) -> l
     entries = []
     for r in rows:
         parent = reimport_parent(r)
+
+        source = r['data_source'] or ('MusicBrainz' if r['mb_albumid'] else None)
+        url = ALBUM_SOURCE_URLS.get(source) if r['mb_albumid'] else None
+
         entries.append({
             **dict(r), 'label': album_label(dict(r)),
             'when': datetime.fromtimestamp(r['ts']).strftime('%Y-%m-%d %H:%M'),
             'exists': Path(r['path']).is_dir(),
             'parent': parent if r['outcome'] == 'skipped' and parent in shared else None,
             'siblings': shared.get(parent, 0),
+            'source': source,
+            'source_url': url.format(quote(r['mb_albumid'], safe='')) if url else None,
         })
 
     return entries

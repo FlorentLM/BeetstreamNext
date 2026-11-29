@@ -168,7 +168,18 @@ class BeetstreamNextEvents(BeetsPlugin):
         if not (mbid and MBID_RE.match(mbid)):
             mbid = None
 
-        self._write({'event': 'imported', 'tracks': len(items), 'mb_albumid': mbid, **info})
+        release_id = first.get('mb_albumid') or None
+        source = first.get('data_source') or None
+        if release_id and not source and MBID_RE.match(release_id):
+            source = 'MusicBrainz'
+
+        self._write({
+            'event': 'imported',
+            'tracks': len(items),
+            'mb_albumid': release_id,
+            'data_source': source,
+            'album_id': first.get('album_id'), **info
+        })
 
     def _on_exit(self, lib) -> None:
         with self._lock:

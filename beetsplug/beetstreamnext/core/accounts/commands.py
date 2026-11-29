@@ -16,6 +16,7 @@ from beetsplug.beetstreamnext.core.library.maintenance import clear_requests_cac
 from beetsplug.beetstreamnext.core.storage.backup import BackupError, BackupKeyMismatchError, create_backup, restore_backup
 from beetsplug.beetstreamnext.core.storage.rekey import RekeyError, rekey_database
 from beetsplug.beetstreamnext.core.accounts.app_passwords import AppPasswordRole, create_app_password
+from beetsplug.beetstreamnext.core.accounts.totp import disable_totp
 from beetsplug.beetstreamnext.core.accounts.users_crud import create_user, delete_user, list_users, get_user_roles, update_user
 
 
@@ -233,6 +234,21 @@ def cmd_change_passwd(username: str) -> None:
 
     except ValueError as e:
         print(f'Error: {e}')
+
+
+def cmd_reset_2fa(username: str) -> None:
+    """
+    CLI command: Turn off a user's 2FA
+    """
+
+    if not get_user_roles(username):
+        print(f"[ERROR] User '{username}' not found.", file=sys.stderr)
+        raise SystemExit(1)
+
+    if disable_totp(username):
+        print(f"Two-factor authentication of '{username}' reset.")
+    else:
+        print(f"'{username}' has no two-factor authentication.")
 
 
 def cmd_create_app_password(

@@ -21,7 +21,7 @@ from beetsplug.beetstreamnext.core.config.store import coerce_setting, settings_
 from beetsplug.beetstreamnext.core.runtime.startup import prestartup_config, run_server
 from beetsplug.beetstreamnext.core.accounts.commands import (
     cmd_clear_cache, cmd_create_user, cmd_update_user, cmd_delete_user, cmd_list_users, cmd_change_passwd,
-    cmd_create_app_password, cmd_backup, cmd_restore, cmd_rekey
+    cmd_create_app_password, cmd_reset_2fa, cmd_backup, cmd_restore, cmd_rekey
 )
 from beetsplug.beetstreamnext.core.accounts.app_passwords import AppPasswordRole
 from beetsplug.beetstreamnext.core.storage.schema import initialise_db
@@ -30,7 +30,7 @@ from beetsplug.beetstreamnext.utils.general import api_bool
 from beetsplug.beetstreamnext.utils.system import get_env, is_docker
 
 
-_USER_ARG_COMMANDS = {'update-user', 'delete-user', 'passwd', 'create-app-password'}
+_USER_ARG_COMMANDS = {'update-user', 'delete-user', 'passwd', 'reset-2fa', 'create-app-password'}
 _FILE_ARG_COMMANDS = {'backup', 'restore'}
 
 
@@ -94,11 +94,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         'command', nargs='?', default='run',
-        choices=['run', 'create-user', 'update-user', 'delete-user', 'passwd', 'create-app-password', 'list-users', 'clear-cache', 'backup', 'restore', 'rekey'],
+        choices=['run', 'create-user', 'update-user', 'delete-user', 'passwd', 'reset-2fa', 'create-app-password', 'list-users', 'clear-cache', 'backup', 'restore', 'rekey'],
         help='Action to perform (default: run)',
     )
     parser.add_argument('username', nargs='?',
-                        help='Username, for update-user/delete-user/passwd/create-app-password. '
+                        help='Username, for update-user/delete-user/passwd/reset-2fa/create-app-password. '
                              'Backup file (or destination directory), for backup/restore')
     parser.add_argument('--config', metavar='PATH',
                         help=f'YAML config file (default: {DEFAULT_CONFIG_PATH} if present)')
@@ -249,7 +249,7 @@ def main(argv: list[str] | None = None) -> None:
         cmd_rekey(assume_yes=args.yes)
         return
 
-    if args.command in ('create-user', 'update-user', 'delete-user', 'passwd', 'create-app-password', 'list-users'):
+    if args.command in ('create-user', 'update-user', 'delete-user', 'passwd', 'reset-2fa', 'create-app-password', 'list-users'):
 
         with app.app_context():
             initialise_db()
@@ -265,6 +265,9 @@ def main(argv: list[str] | None = None) -> None:
 
             elif args.command == 'passwd':
                 cmd_change_passwd(args.username)
+
+            elif args.command == 'reset-2fa':
+                cmd_reset_2fa(args.username)
 
             elif args.command == 'create-app-password':
                 cmd_create_app_password(args.username, args.name, args.access, args.expires, args.as_password)

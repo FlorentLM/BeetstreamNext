@@ -33,7 +33,7 @@ from beetsplug.beetstreamnext.core.runtime.startup import run_server, prestartup
 from beetsplug.beetstreamnext.core.storage.schema import initialise_db
 from beetsplug.beetstreamnext.core.accounts.commands import (
     cmd_clear_cache, cmd_create_user, cmd_update_user, cmd_delete_user, cmd_list_users, cmd_change_passwd,
-    cmd_create_app_password, cmd_backup, cmd_restore, cmd_rekey
+    cmd_create_app_password, cmd_reset_2fa, cmd_backup, cmd_restore, cmd_rekey
 )
 from beetsplug.beetstreamnext.utils.system import get_env
 
@@ -104,6 +104,7 @@ class BeetstreamNextPlugin(BeetsPlugin):
         cmd.parser.add_option('-u', '--update-user', dest='update_user', metavar='USERNAME', help='Update roles for a user')
         cmd.parser.add_option('-d', '--delete-user', dest='delete_user', metavar='USERNAME', help='Delete a user')
         cmd.parser.add_option('-p', '--password', dest='passwd_user', metavar='USERNAME', help='Change password for a user')
+        cmd.parser.add_option('--reset-2fa', dest='reset_2fa_user', metavar='USERNAME', help='Turn off two-factor authentication for a user')
         cmd.parser.add_option('--create-app-password', dest='app_password_user', metavar='USERNAME', help='Create an app password for a user (prints the secret only)')
         cmd.parser.add_option('--name', dest='app_password_name', metavar='NAME', help='With --create-app-password: name of the app password')
         cmd.parser.add_option('--access', dest='app_password_access', choices=['full', 'readonly'], default='full', help='With --create-app-password: access level (default: full)')
@@ -203,6 +204,11 @@ class BeetstreamNextPlugin(BeetsPlugin):
             if opts.passwd_user:
                 with app.app_context():
                     cmd_change_passwd(opts.passwd_user)
+                return
+
+            if opts.reset_2fa_user:
+                with app.app_context():
+                    cmd_reset_2fa(opts.reset_2fa_user)
                 return
 
             def _explicitly_set(view: confuse.ConfigView) -> bool:
